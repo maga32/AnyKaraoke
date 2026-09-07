@@ -34,26 +34,41 @@ The room ID remains in the main page URL. Keep that URL if you want the main pag
 - Full-screen-oriented main player with current and next song titles
 - Mobile remote connected by QR code or URL
 - Normal and priority reservations, queue cancellation, and automatic next-song playback
-- Play, pause, cancel, and five-second phrase jump controls
-- Pitch control from `-6` to `+6` semitones through a compatible receiver or the Android app
+- Play, pause, cancel, five-second phrase jump, and `-6` to `+6` pitch controls
 - Tempo control using the playback rates available for each YouTube video
 - Collapsible queue panel on the main screen
 - Browser-local favorites on the remote
 - Automatic UI language selection for Korean, English, Japanese, Chinese, Spanish, Portuguese, Indonesian, and French
-- No account and no dedicated AnyKaraoke application server
 
 ## Pitch control
 
-### Desktop browsers
+Actual pitch conversion requires an AnyKaraoke app or a browser that supports tab audio capture. The web player can also be used without pitch conversion.
 
-Pitch conversion requires a browser that supports tab audio capture. When prompted:
+### Browsers
+
+When using the AnyKaraoke website directly in a compatible browser:
 
 1. Enable pitch control on the main page.
 2. In the receiver window, select **Start audio sharing**.
 3. Select the **AnyKaraoke** main tab and enable tab audio sharing.
 4. Keep the receiver window open while using AnyKaraoke.
 
-Browser and operating-system support varies. If tab audio capture is unavailable, use another compatible browser or the Android app.
+Tab audio capture support varies by browser and operating system.
+
+### Desktop app
+
+The desktop app automatically converts and processes audio playing inside AnyKaraoke.
+
+1. Launch the AnyKaraoke desktop app.
+2. Play a song and adjust the key from the remote.
+
+Supported environments
+
+- Windows (x64, ARM64)
+- MacOS (Intel, Apple Silicon)
+- Linux (x64, ARM64)
+
+Download the latest version from [GitHub Releases](https://github.com/maga32/AnyKaraoke/releases/latest).
 
 ### Android app
 
@@ -63,8 +78,8 @@ Download the latest APK from [GitHub Releases](https://github.com/maga32/AnyKara
 
 ## Important limitations
 
-- Only videos whose owners allow embedded YouTube playback can be reserved. AnyKaraoke does not bypass this restriction.
+- Only videos whose owners allow embedded YouTube playback can be reserved.
 - Playback, autoplay, available speeds, and audio capture can vary by browser, device, operating system, and video.
 - Anyone who knows a room URL can send commands to that room. Do not share it publicly when access should be limited.
-- Queue messages pass through dweet.cc. Remote favorites stay only in that browser's `localStorage`.
+- Favorites are stored only in the browser used as the remote.
 - AnyKaraoke may be modified, interrupted, or discontinued depending on the availability and policies of YouTube and dweet.cc.

@@ -20,3 +20,7 @@ keystore.properties
 
 # Locally extracted Android packages (published through GitHub Releases)
 android/dist/
+
+# Electron dependencies and generated desktop packages
+electron/node_modules/
+electron/dist/

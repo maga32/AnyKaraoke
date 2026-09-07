@@ -335,7 +335,8 @@ if (shouldRestore) {
 
 elements.fullscreen.addEventListener("click", async () => {
   try {
-    if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+    if (window.AppControl?.toggleFullscreen) await window.AppControl.toggleFullscreen();
+    else if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
     else await document.exitFullscreen();
   } catch {
     showNotice(t("fullscreenFailed"));

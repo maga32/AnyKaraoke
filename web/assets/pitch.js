@@ -5,6 +5,7 @@ const status = document.querySelector("#status");
 const unsupportedHelp = document.querySelector("#unsupported-help");
 const validRoom = typeof room === "string" && /^[A-Za-z0-9-]{16,64}$/.test(room);
 const channel = validRoom ? new BroadcastChannel(`anykaraoke-pitch-${room}`) : null;
+const lacksDisplayAudioCapture = /Firefox\//i.test(navigator.userAgent);
 let session = null;
 let semitones = 0;
 
@@ -30,7 +31,7 @@ function stopSession() {
 }
 
 async function startSession() {
-  if (!navigator.mediaDevices?.getDisplayMedia) {
+  if (lacksDisplayAudioCapture || !navigator.mediaDevices?.getDisplayMedia) {
     throw new Error(t("unsupportedAudio"));
   }
   const stream = await navigator.mediaDevices.getDisplayMedia({
@@ -80,7 +81,7 @@ startButton.addEventListener("click", async () => {
   } catch (error) {
     stopSession();
     startButton.disabled = false;
-    const unsupported = error?.name === "NotSupportedError" || error?.message === t("unsupportedAudio") || /^not supported\.?$/i.test(error?.message || "");
+    const unsupported = lacksDisplayAudioCapture || error?.name === "NotSupportedError" || error?.message === t("unsupportedAudio") || /^not supported\.?$/i.test(error?.message || "");
     const message = unsupported ? t("unsupportedAudio") : (error?.message || t("pitchStartFailed"));
     setStatus(message, "error");
     unsupportedHelp.hidden = !unsupported;
@@ -99,3 +100,9 @@ if (!validRoom) {
 import { applyTranslations, t } from "/assets/i18n.js";
 
 applyTranslations();
+
+if (lacksDisplayAudioCapture) {
+  startButton.disabled = true;
+  setStatus(t("unsupportedAudio"), "error");
+  unsupportedHelp.hidden = false;
+}

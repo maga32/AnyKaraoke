@@ -210,6 +210,7 @@ Cloudflare Pages에서 `/remote`와 `/remote/`가 동작하도록 실제 `/remot
 - QR 코드 라이브러리를 외부 CDN에서 불러온다면 로드 실패 시에도 텍스트 URL은 항상 남아 있어야 한다.
 - 메인의 텍스트 리모컨 URL은 항상 새 탭 또는 새 창으로 연다. Android WebView에서는 이 새 창 요청을 외부 브라우저로 전달한다.
 - 네이티브 `PitchControl` 브리지가 없는 메인 페이지에서는 HTML 대화상자로 데스크톱 오디오 공유 기반 피치 처리를 안내한다. 메인과 별도의 피치 처리창을 열고, 그 창의 사용자 클릭 이벤트에서 `getDisplayMedia()`를 호출해 노래방 메인 탭과 탭 오디오 공유를 안내한다. 원음은 메인 탭에서 억제하고 처리음은 별도 창에서 출력하며, 키 값은 `BroadcastChannel`로 동기화한다. 네이티브 앱에서는 이 대화상자와 웹 캡처를 표시하지 않는다.
+- Firefox처럼 `getDisplayMedia()`는 제공하지만 공유 화면의 오디오 트랙을 지원하지 않는 브라우저에서는 리시버의 공유 선택창을 열지 않는다. 오디오 공유 미지원 안내와 다른 브라우저 또는 App 링크를 즉시 표시한다.
 - YouTube embed와 외부 스크립트가 실패했을 때 빈 화면 대신 오류/재시도 상태를 표시한다.
 - YouTube IFrame Player에는 현재 배포 사이트의 `origin`과 적절한 referrer 정책을 전달한다. 오류 101/150(업로더의 외부 재생 금지)과 오류 153(Referer 또는 클라이언트 식별 누락)을 구분해 표시한다. 업로더가 embed를 금지한 영상은 클라이언트 코드로 우회하지 않는다.
 - 터치 대상 크기, 키보드 조작, focus 표시, 색 대비, `aria-label`을 고려한다.
@@ -280,3 +281,21 @@ Cloudflare Pages에서 `/remote`와 `/remote/`가 동작하도록 실제 `/remot
 `/android`에는 Java와 Gradle로 작성한 Android 검증 앱을 둔다. WebView로 AnyKaraoke 메인을 열고 Android 10 이상의 `MediaProjection` 및 `AudioPlaybackCapture`로 `USAGE_MEDIA` 오디오를 캡처한 다음, 속도는 유지하면서 피치를 변경해 `AudioTrack`으로 출력한다. 캡처 중에는 원본 미디어 출력을 음소거하고 처리음은 캡처 대상이 아닌 별도 usage로 출력하며, 중지 시 앱이 변경한 음소거 상태를 복구한다. 처리 시작 시 미디어 음량 비율을 처리음에 적용하고, 처리 중에는 기기의 하드웨어 음량 버튼으로 처리음 크기를 0까지 조절할 수 있어야 한다. 종료 시 임시 출력 음량과 버튼 대상을 원래 상태로 복구한다. 상태표시줄과 네이티브 하단 제어 패널은 숨긴다. 앱 실행 직후 TV 리모컨으로 조작 가능한 안내창을 표시하고 확인 후 캡처를 요청하며, 별도의 알림 권한은 요청하지 않는다. Android 14 이상에서는 전체 화면 캡처만 요청한다. 웹은 플랫폼 중립적인 `PitchControl.setPitch()` 인터페이스로 키를 전달하며 새 곡에서는 0으로 초기화한다. 앱이 백그라운드로 이동하면 캡처는 유지한 채 실제 피치만 0으로 바꾸고, 복귀하면 마지막 웹 피치를 다시 적용한다. 앱 종료, 최근 앱 제거 또는 프로세스 종료 시에는 캡처를 중지한다. 이 앱은 WebView YouTube 오디오의 캡처 가능 여부, 원음 억제, 기기별 피치 지원 및 지연을 실제 기기에서 검증하는 목적이다. 빌드 APK는 `/android/dist`에 제공한다.
 
 Android 네이티브 캡처 안내, 권한 오류, 브라우저 오류와 피치 처리 알림도 시스템 언어에 따라 한국어, 영어, 일본어, 중국어, 스페인어, 포르투갈어, 인도네시아어, 프랑스어를 사용하고 그 밖의 언어는 영어로 표시한다.
+
+## 12. Electron 데스크톱 앱
+
+`/electron`에는 Windows, macOS, Linux용 최소 Electron 셸을 둔다. 앱은 `https://AnyKaraoke.pages.dev/`의 메인 페이지를 그대로 열며, 웹 UI와 일반 기능은 Cloudflare Pages 배포를 통해 갱신한다. Electron에는 원격 페이지의 Node.js 접근을 허용하지 않고 `contextIsolation`과 sandbox를 유지한 채 `PitchControl.setPitch()`만 preload로 제공한다.
+
+Electron 앱은 배포판과 개발판 모두 기본적으로 제목 표시줄과 닫기 버튼이 있는 1280×720 크기의 조절 가능한 일반 창으로 실행한다. 전체화면은 앱이 강제하지 않고 사용자가 웹의 전체화면 버튼으로 진입하거나 해제할 때만 적용한다. 웹의 전체화면 버튼은 Electron에서 제한된 `AppControl.toggleFullscreen()` 브리지를 사용하고 일반 브라우저에서는 Fullscreen API를 사용한다.
+
+Electron 개발 창, Windows/Linux 실행 창, macOS 앱 번들과 Dock에는 웹과 Android에서 사용하는 AnyKaraoke 앱 아이콘을 공통으로 적용한다. 패키징 시 런타임 창에서도 사용할 수 있도록 아이콘 파일을 별도 resource로 포함한다.
+
+Electron 리시버는 `session.setDisplayMediaRequestHandler()`에서 AnyKaraoke 메인의 YouTube embed 하위 `WebFrameMain`을 우선 찾아 오디오를 캡처하고, 아직 하위 프레임이 없을 때만 메인 프레임을 사용한다. YouTube iframe이 생성되거나 이동하면 리시버를 다시 연결한다. 처리되지 않은 원본은 `enableLocalEcho: false`로 억제하고, 숨겨진 `/pitch/` 리시버와 기존 AudioWorklet을 통해 처리음만 출력한다. 일반 화면/시스템 오디오 캡처나 사용자가 대상을 고르는 공유 선택창은 사용하지 않는다. 캡처 실패 시에만 리시버 창을 표시해 오류를 확인할 수 있게 한다. 외부 링크는 Electron 내부에서 탐색하지 않고 시스템 기본 브라우저로 연다.
+
+동일한 소스에서 다음 64비트 산출물을 만든다. 32비트는 지원하지 않는다.
+
+- Windows x64/ARM64: 무설치 `.exe`
+- macOS Intel x64/Apple Silicon ARM64: `.dmg`
+- Linux x64/ARM64: 무설치 `.tar.gz`
+
+생성물은 `/electron/dist`에 두고 Git에 포함하지 않는다. `/electron`에서 `npm run dist`를 실행하면 여섯 플랫폼/아키텍처 빌드를 한 번에 요청하며 개별 타깃 스크립트도 유지한다. Linux는 FUSE나 설치를 요구하지 않는 압축 폴더 방식으로 배포하며, 사용자는 `.tar.gz`를 풀어 내부 실행 파일을 실행한다. 단, `.dmg` 생성에는 macOS 빌드 호스트가 필요하다. macOS 서명과 공증 인증정보는 저장소에 넣지 않는다.
