@@ -13,6 +13,32 @@ let receiverWindow = null;
 let receiverGeneration = 0;
 let lastPitch = 0;
 let receiverRestartTimer = null;
+let convertingMacMaximize = false;
+const useLinuxWaylandMaximizeForFullscreen = process.platform === "linux" &&
+  (process.env.XDG_SESSION_TYPE === "wayland" || Boolean(process.env.WAYLAND_DISPLAY));
+
+function isMainWindowFullScreen() {
+  if (!mainWindow || mainWindow.isDestroyed()) return false;
+  if (useLinuxWaylandMaximizeForFullscreen) return mainWindow.isMaximized();
+  return process.platform === "darwin"
+    ? mainWindow.isSimpleFullScreen()
+    : mainWindow.isFullScreen();
+}
+
+function setMainWindowFullScreen(enabled) {
+  if (!mainWindow || mainWindow.isDestroyed()) return false;
+  if (useLinuxWaylandMaximizeForFullscreen) {
+    // Electron's native Wayland fullscreen transition freezes the tested GNOME
+    // session. Maximizing avoids that compositor path and remains reversible.
+    if (enabled) mainWindow.maximize();
+    else mainWindow.unmaximize();
+  } else if (process.platform === "darwin") {
+    mainWindow.setSimpleFullScreen(enabled);
+  } else {
+    mainWindow.setFullScreen(enabled);
+  }
+  return isMainWindowFullScreen();
+}
 
 function appUrl() {
   const candidate = process.env.ANYKARAOKE_URL || DEFAULT_APP_URL;
@@ -202,6 +228,8 @@ function createMainWindow() {
     minWidth: 800,
     minHeight: 450,
     fullscreen: false,
+    fullscreenable: true,
+    maximizable: true,
     icon: APP_ICON_PATH,
     autoHideMenuBar: true,
     backgroundColor: "#08070b",
@@ -216,6 +244,19 @@ function createMainWindow() {
   mainWindow.center();
   mainWindow.setMenuBarVisibility(false);
   secureWindow(mainWindow);
+
+  // Some macOS configurations deliver the green title-bar button as a zoom
+  // (maximize) action. Treat that action as the full-screen choice expected by
+  // this player instead of leaving a maximized window with the menu bar visible.
+  if (process.platform === "darwin") {
+    mainWindow.on("maximize", () => {
+      if (convertingMacMaximize || isMainWindowFullScreen()) return;
+      convertingMacMaximize = true;
+      mainWindow.unmaximize();
+      setMainWindowFullScreen(true);
+      convertingMacMaximize = false;
+    });
+  }
 
   mainWindow.once("ready-to-show", () => mainWindow?.show());
   mainWindow.webContents.on("did-finish-load", () => {
@@ -260,11 +301,11 @@ ipcMain.on("receiver:status", (event, status) => {
 });
 
 ipcMain.handle("window:toggle-fullscreen", event => {
-  if (!mainWindow || event.sender !== mainWindow.webContents || !isAllowedUrl(event.senderFrame?.url || "")) {
+  const senderUrl = event.senderFrame?.url || event.sender.getURL();
+  if (!mainWindow || event.sender !== mainWindow.webContents || !isAllowedUrl(senderUrl)) {
     return false;
   }
-  mainWindow.setFullScreen(!mainWindow.isFullScreen());
-  return mainWindow.isFullScreen();
+  return setMainWindowFullScreen(!isMainWindowFullScreen());
 });
 
 if (!app.requestSingleInstanceLock()) {

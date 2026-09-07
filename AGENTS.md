@@ -274,7 +274,7 @@ Cloudflare Pages에서 `/remote`와 `/remote/`가 동작하도록 실제 `/remot
 4. 키 값의 허용 범위(현재 구현은 `-6`~`+6`)와 한 번 누를 때의 단위.
 5. 리모컨을 여러 명이 동시에 사용하는 경우 권한 차등이나 진행자 잠금이 필요한지.
 
-## 11. Android 오디오 캡처 검증 앱
+## 11. 기존 Android 오디오 캡처 검증 앱 (보존용)
 
 웹 역할 명칭은 노래방 화면을 `메인`, 리모컨 페이지를 `서브`, 별도 음정변환 처리창을 `리시버`로 부른다.
 
@@ -282,11 +282,34 @@ Cloudflare Pages에서 `/remote`와 `/remote/`가 동작하도록 실제 `/remot
 
 Android 네이티브 캡처 안내, 권한 오류, 브라우저 오류와 피치 처리 알림도 시스템 언어에 따라 한국어, 영어, 일본어, 중국어, 스페인어, 포르투갈어, 인도네시아어, 프랑스어를 사용하고 그 밖의 언어는 영어로 표시한다.
 
-## 12. Electron 데스크톱 앱
+## 12. Chromium 기반 Android 전용 브라우저 (현재 개발 방향)
+
+이 절은 기존 Android 구현 방향과 충돌할 때 우선한다. `/android`의 기존 MediaProjection 검증 앱은 보존하며 새 구현은 `/android-browser`에서 관리한다. WebView, Flutter 등 UI 교체나 시스템 오디오 캡처 방식으로 되돌아가지 않는다.
+
+- Chromium을 직접 포크하여 `https://AnyKaraoke.pages.dev/`를 여는 전용 Android 브라우저 APK를 만든다.
+- Chromium 전체 checkout은 저장소 밖 Linux 파일시스템에 둔다. 저장소에는 revision, GN args, 패치, 내장 extension, 브랜딩, fetch/sync/patch/build 도구, 테스트 문서와 라이선스 고지를 관리한다.
+- 먼저 수정하지 않은 `chrome_public_apk`를 빌드하고 실기기 기본 실행을 확인한다. Android extension core, tabCapture, offscreen 및 사용자 동작/권한 정책은 선택 revision의 소스로 검증한다. content_shell만으로 extension 지원을 가정하지 않는다.
+- AnyKaraoke 메인 탭만 캡처하고 원본 로컬 출력을 억제하며 별도 리시버 문맥의 Web Audio로 처리음만 출력한다. MediaProjection, 시스템 스트림 음소거, AudioTrack PlaybackParams에 의존하지 않는다.
+- 검증 순서는 원키 직접 재출력 → gain AudioWorklet → 템포 유지 피치 변환 → 웹 PitchControl 연결이다. 원키 재출력이 불안정하면 피치 알고리즘보다 Chromium 오디오 경로부터 조사한다.
+- 메인 스크립트 실행 전 PitchControl 호환 인터페이스를 주입하고 content script/runtime messaging으로 리시버에 검증된 키 값을 전달한다. 웹과 extension 사이에 BroadcastChannel을 직접 공유한다고 가정하지 않는다. 새 곡에서는 0으로 초기화한다.
+- 실기기 성공 조건은 Chromecast with Google TV(Sabrina, Android 14/API 34)에서 10분 이상 연속 재생, 원음 중복·끊김·반복·빠른 재생 없음, 원키와 변경 키 모두 안정적 출력, 시스템 볼륨 0부터 정상 조절이다. 페이지 전환, 새 곡, 백그라운드/복귀, 종료 및 캡처 중지 시 리소스 정리와 탭 상태 복원을 확인한다.
+- 오디오 PoC가 성공한 뒤 주소창·북마크·다운로드·기록·복잡한 탭 UI를 숨기고 TV 전체화면, D-pad·확인·뒤로 조작을 정리한다. 시작 안내와 확인도 TV 리모컨으로 조작할 수 있어야 한다.
+- 임의 URL 탐색은 기본적으로 제한하고 외부 링크는 시스템 브라우저로 전달한다. 원격 디버깅은 개발 빌드에만 허용한다. 보안 업데이트를 위해 패치 범위를 최소화한다.
+- APK 빌드 성공과 실기기 오디오 성공을 별도로 기록한다. 미검증 지원을 성공으로 보고하지 않는다. 대규모 다운로드나 장시간 빌드 전에 용량과 작업 범위를 알린다.
+- 무선 ADB 주소와 포트는 변경될 수 있으므로 사용자에게 현재 값을 확인한다. 페어링 코드는 저장소에 저장하지 않는다.
+- 기존 8개 언어 자동 선택 요구사항은 새 앱에도 유지한다.
+
+## 13. 장시간 작업 진행 상황 표시
+
+다운로드, 동기화, Chromium 빌드, 장시간 실기기 테스트처럼 응답 이후에도 계속되는 작업은 단순히 진행 중이라고만 보고하지 않는다. 사용자가 직접 상태를 확인할 수 있는 정확한 명령을 매번 함께 제공하거나, 가능하면 실시간 출력이 보이는 별도 터미널 창을 연다. 자기 자신을 검색 결과로 오인하지 않도록 `pgrep` 정규식은 `[n]inja`처럼 작성한다.
+
+## 14. Electron 데스크톱 앱
 
 `/electron`에는 Windows, macOS, Linux용 최소 Electron 셸을 둔다. 앱은 `https://AnyKaraoke.pages.dev/`의 메인 페이지를 그대로 열며, 웹 UI와 일반 기능은 Cloudflare Pages 배포를 통해 갱신한다. Electron에는 원격 페이지의 Node.js 접근을 허용하지 않고 `contextIsolation`과 sandbox를 유지한 채 `PitchControl.setPitch()`만 preload로 제공한다.
 
 Electron 앱은 배포판과 개발판 모두 기본적으로 제목 표시줄과 닫기 버튼이 있는 1280×720 크기의 조절 가능한 일반 창으로 실행한다. 전체화면은 앱이 강제하지 않고 사용자가 웹의 전체화면 버튼으로 진입하거나 해제할 때만 적용한다. 웹의 전체화면 버튼은 Electron에서 제한된 `AppControl.toggleFullscreen()` 브리지를 사용하고 일반 브라우저에서는 Fullscreen API를 사용한다.
+
+Linux GNOME Wayland 환경에서는 Electron의 네이티브 전체화면 전환이 시스템 입력과 화면을 멈추게 하는 실기기 문제가 확인됐으므로 웹의 전체화면 버튼이 `BrowserWindow.maximize()`와 `unmaximize()`를 전환한다. Electron 시작 인자, Ozone 플랫폼, 샌드박스 설정과 패키징 구조는 변경하지 않는다. macOS, Windows와 Wayland가 아닌 Linux에서는 기존 전체화면 동작을 유지한다.
 
 Electron 개발 창, Windows/Linux 실행 창, macOS 앱 번들과 Dock에는 웹과 Android에서 사용하는 AnyKaraoke 앱 아이콘을 공통으로 적용한다. 패키징 시 런타임 창에서도 사용할 수 있도록 아이콘 파일을 별도 resource로 포함한다.
 
