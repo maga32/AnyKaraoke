@@ -1,0 +1,172 @@
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
+index 1df277aa32..20bf85c370 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
+@@ -46,6 +46,9 @@ import android.view.WindowManager;
+ import androidx.annotation.IntDef;
+ import androidx.annotation.RequiresApi;
+ import androidx.annotation.VisibleForTesting;
++import androidx.core.view.WindowCompat;
++import androidx.core.view.WindowInsetsCompat;
++import androidx.core.view.WindowInsetsControllerCompat;
+ import androidx.lifecycle.Lifecycle;
+ import androidx.lifecycle.LifecycleObserver;
+ import androidx.lifecycle.LifecycleRegistry;
+@@ -440,6 +443,7 @@ import java.util.function.Supplier;
+  * accessible via a chrome specific tab switching UI.
+  */
+ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachIntentObserver {
++    private static final String ANYKARAOKE_START_URL = "https://anykaraoke.pages.dev/";
+     // Name of the ChromeTabbedActivity alias that handles MAIN intents.
+     public static final String MAIN_LAUNCHER_ACTIVITY_NAME = "com.google.android.apps.chrome.Main";
+ 
+@@ -660,6 +664,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+     private TabModelSelectorTabModelObserver mTabModelObserver;
+     private HistoricalTabModelObserver mHistoricalTabModelObserver;
+     private UndoRefocusHelper mUndoRefocusHelper;
++    private BrowserControlsVisibilityDelegate mAnyKaraokeBrowserControlsVisibilityDelegate;
+     private BrowserControlsVisibilityDelegate mVrBrowserControlsVisibilityDelegate;
+     private boolean mUiWithNativeInitialized;
+     private LocaleManager mLocaleManager;
+@@ -777,8 +782,14 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+                                 CipherLazyHolder.sCipherInstance));
+     }
+ 
++    @Override
++    protected boolean requiresFirstRunToBeCompleted(Intent intent) {
++        return false;
++    }
++
+     @Override
+     protected void onPreCreate() {
++        CommandLine.getInstance().appendSwitch(ChromeSwitches.NO_RESTORE_STATE);
+         super.onPreCreate();
+         mMultiInstanceManager =
+                 MultiInstanceManagerFactory.create(
+@@ -1662,6 +1673,32 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+ 
+             super.finishNativeInitialization();
+ 
++            TabModelUtils.runOnTabStateInitialized(
++                    mTabModelSelector,
++                    selector -> {
++                        selector.selectModel(/* incognito= */ false);
++                        Tab currentTab =
++                                TabModelUtils.getCurrentTab(
++                                        selector.getModel(/* incognito= */ false));
++                        if (currentTab == null) {
++                            getTabCreator(/* incognito= */ false)
++                                    .launchUrl(
++                                            ANYKARAOKE_START_URL, TabLaunchType.FROM_STARTUP);
++                        } else {
++                            currentTab.loadUrl(new LoadUrlParams(ANYKARAOKE_START_URL));
++                        }
++                        if (mLayoutManager != null) {
++                            mLayoutManager.showLayout(LayoutType.BROWSING, /* animate= */ false);
++                        }
++                        applyAnyKaraokeFullscreenUi();
++                        getWindow()
++                                .getDecorView()
++                                .postDelayed(this::dismissAnyKaraokeBottomSheet, 2500);
++                        getWindow()
++                                .getDecorView()
++                                .postDelayed(this::dismissAnyKaraokeBottomSheet, 5000);
++                    });
++
+             TabbedStartupWindowPolicyDelegate.getInstance().initializeWithNative(profile);
+ 
+             if (!ChromeFeatureList.sAndroidStartupImprovements.isEnabled()) {
+@@ -2488,8 +2525,10 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+             boolean shouldShowNtpAsHomeSurfaceAtStartup = false;
+             final AtomicBoolean isActiveUrlNtp = new AtomicBoolean(false);
+             if (noRestoreState) {
+-                // Clear the state files because they are inconsistent and useless from now on.
+-                mTabModelOrchestrator.clearState();
++                mTabModelOrchestrator.loadState(
++                        /* ignoreIncognitoFiles= */ true,
++                        /* ignoreRegularFiles= */ true,
++                        /* onStandardActiveIndexRead= */ null);
+             } else {
+                 // State should be clear when we start first run and hence we do not need to load
+                 // a previous state. This may change the current Model, watch out for initialization
+@@ -3428,6 +3467,48 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+                 mUrlBarVisibleSupplier);
+     }
+ 
++    private void applyAnyKaraokeFullscreenUi() {
++        if (mAnyKaraokeBrowserControlsVisibilityDelegate == null
++                && mRootUiCoordinator != null) {
++            mAnyKaraokeBrowserControlsVisibilityDelegate =
++                    new BrowserControlsVisibilityDelegate();
++            getAppBrowserControlsVisibilityDelegate()
++                    .addDelegate(mAnyKaraokeBrowserControlsVisibilityDelegate);
++        }
++        if (mAnyKaraokeBrowserControlsVisibilityDelegate != null) {
++            mAnyKaraokeBrowserControlsVisibilityDelegate.set(BrowserControlsState.HIDDEN);
++        }
++
++        if (mControlContainer != null) {
++            mControlContainer.setVisibility(View.GONE);
++        }
++
++        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
++        WindowInsetsControllerCompat controller =
++                WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
++        controller.setSystemBarsBehavior(
++                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
++        controller.hide(WindowInsetsCompat.Type.systemBars());
++    }
++
++    private void dismissAnyKaraokeBottomSheet() {
++        if (mRootUiCoordinator == null) return;
++        BottomSheetController controller = mRootUiCoordinator.getBottomSheetController();
++        if (controller != null && controller.getCurrentSheetContent() != null) {
++            controller.hideContent(
++                    controller.getCurrentSheetContent(),
++                    false,
++                    BottomSheetController.StateChangeReason.NAVIGATION);
++        }
++        applyAnyKaraokeFullscreenUi();
++    }
++
++    @Override
++    public void onWindowFocusChanged(boolean hasFocus) {
++        super.onWindowFocusChanged(hasFocus);
++        if (hasFocus) applyAnyKaraokeFullscreenUi();
++    }
++
+     @Override
+     protected OneshotSupplier<SystemBarColorHelper> createSystemBarColorHelperSupplier() {
+         if (EdgeToEdgeUtils.isEdgeToEdgeEverywhereEnabled()) {
+@@ -3473,9 +3554,11 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+         mContentContainer = findViewById(android.R.id.content);
+         mControlContainer = findViewById(R.id.control_container);
+         if (mControlContainer != null) {
++            mControlContainer.setVisibility(View.GONE);
+             mControlContainer.setXrSpaceModeObservableSupplierMaybe(
+                     getXrSpaceModeObservableSupplier());
+         }
++        applyAnyKaraokeFullscreenUi();
+ 
+         Supplier<Boolean> dialogVisibilitySupplier =
+                 () -> {
+diff --git a/chrome/app/chrome_main_delegate.cc b/chrome/app/chrome_main_delegate.cc
+index b8eeec779c..b647c7e842 100644
+--- a/chrome/app/chrome_main_delegate.cc
++++ b/chrome/app/chrome_main_delegate.cc
+@@ -1113,6 +1113,15 @@ void ChromeMainDelegate::SetupTracing() {
+ }
+ 
+ std::optional<int> ChromeMainDelegate::BasicStartupComplete() {
++#if BUILDFLAG(IS_ANDROID)
++  base::CommandLine::ForCurrentProcess()->AppendSwitch(
++      "disable-accelerated-video-decode");
++  base::CommandLine::ForCurrentProcess()->AppendSwitch("disable-skia-graphite");
++  base::CommandLine::ForCurrentProcess()->AppendSwitchASCII(
++      "autoplay-policy", "no-user-gesture-required");
++  base::CommandLine::ForCurrentProcess()->AppendSwitchASCII(
++      "disable-features", "NewTabPageCustomizationV2");
++#endif
+ #if BUILDFLAG(IS_CHROMEOS)
+   ash::BootTimesRecorder::Get()->SaveChromeMainStats();
+ #endif

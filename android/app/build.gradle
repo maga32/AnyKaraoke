@@ -3,11 +3,11 @@ plugins {
 }
 
 android {
-    namespace "com.anykaraoke.capture"
+    namespace "dev.pages.anykaraoke"
     compileSdk 35
 
     defaultConfig {
-        applicationId "com.anykaraoke.capture"
+        applicationId "dev.pages.anykaraoke"
         minSdk 29
         targetSdk 35
         versionCode 1

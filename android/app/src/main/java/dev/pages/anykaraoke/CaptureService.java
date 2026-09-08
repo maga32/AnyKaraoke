@@ -1,4 +1,4 @@
-package com.anykaraoke.capture;
+package dev.pages.anykaraoke;
 
 import android.app.Activity;
 import android.app.Notification;
@@ -23,9 +23,9 @@ import android.os.Looper;
 import android.util.Log;
 
 public final class CaptureService extends Service {
-    public static final String ACTION_START = "com.anykaraoke.capture.START";
-    public static final String ACTION_STOP = "com.anykaraoke.capture.STOP";
-    public static final String ACTION_SET_PITCH = "com.anykaraoke.capture.SET_PITCH";
+    public static final String ACTION_START = "dev.pages.anykaraoke.START";
+    public static final String ACTION_STOP = "dev.pages.anykaraoke.STOP";
+    public static final String ACTION_SET_PITCH = "dev.pages.anykaraoke.SET_PITCH";
     public static final String EXTRA_RESULT_CODE = "resultCode";
     public static final String EXTRA_RESULT_DATA = "resultData";
     public static final String EXTRA_SEMITONES = "semitones";

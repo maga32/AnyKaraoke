@@ -1,4 +1,4 @@
-package com.anykaraoke.capture;
+package dev.pages.anykaraoke;
 
 import android.app.Activity;
 import android.app.AlertDialog;

@@ -72,7 +72,7 @@ AnyKaraoke 열기: [https://AnyKaraoke.pages.dev/](https://AnyKaraoke.pages.dev/
 
 ### Android 앱
 
-Android 앱은 Android 10 이상에서 동작하며, 미디어 오디오 처리를 위해 Android의 화면·오디오 캡처 권한을 사용합니다. 앱 실행 시 표시되는 캡처 요청을 승인해야 합니다. Android 14 이상에서는 전체 화면 캡처를 요청합니다.
+Android 기기에서 음원의 키 변경이 필요할 경우 앱을 사용해 주세요.
 
 최신 APK는 [GitHub Releases](https://github.com/maga32/AnyKaraoke/releases/latest)에서 받을 수 있습니다.
 

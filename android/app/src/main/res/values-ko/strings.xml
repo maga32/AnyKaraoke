@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="capture_explanation">키 변경 기능을 사용하려면 음원 변환을 위한 오디오 캡처가 필요합니다.</string>
+    <string name="capture_explanation">키 변경 기능을 사용하려면 음원 변환을 위한 오디오 캡처가 필요합니다. 키 변경 기능이 제대로 작동하지 않으면 experimental 버전을 사용해 보세요.</string>
     <string name="confirm">확인</string>
     <string name="browser_missing">링크를 열 브라우저가 없습니다.</string>
     <string name="capture_permission_required">오디오 캡처 권한이 필요합니다.</string>

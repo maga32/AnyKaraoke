@@ -1,0 +1,37 @@
+{
+  "manifest_version": 3,
+  "name": "AnyKaraoke Audio",
+  "version": "1.0.0",
+  "permissions": [
+    "offscreen",
+    "tabCapture"
+  ],
+  "host_permissions": [
+    "https://anykaraoke.pages.dev/*"
+  ],
+  "background": {
+    "service_worker": "service-worker.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://anykaraoke.pages.dev/*"
+      ],
+      "js": [
+        "pitch-control.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://anykaraoke.pages.dev/*"
+      ],
+      "js": [
+        "start-capture.js"
+      ],
+      "run_at": "document_start"
+    }
+  ],
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAscJluL7WrCCsRaVzaxhLpovx+xiQvFURRoikwujCpW8Lya3O3lgm6FGjoI/B83UyKjkRJikIDkIhxQmYUP0Mh/Lcty6Y9z+7ToGPfKOpqiMeppl7Vv6RZQTDtprPXA8e5eQQorDai6d8VkfJ6ZAZRMbdycbMNmmuoVop3F2xuKGVibfmErZNzigN1eGVXG4vJNFrVBwdsCoC8r98k8bqK4DnNE+VYLZ78BrVwtSdQCgG9oqZBpSQfSh1QDtWHayRPSoK9h4SmvhAS1nv1ihh4A5xpi2ECliH0n4MvNxHDqo21lSrGDX4cwWVUnHF5iiCBZlOMaelJPvc6rH5UABHFwIDAQAB"
+}

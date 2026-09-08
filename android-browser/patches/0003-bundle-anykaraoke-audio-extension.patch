@@ -1,0 +1,460 @@
+diff --git a/chrome/browser/extensions/component_extensions_allowlist/allowlist.cc b/chrome/browser/extensions/component_extensions_allowlist/allowlist.cc
+index 82e06c8cc2..3fd92d4d95 100644
+--- a/chrome/browser/extensions/component_extensions_allowlist/allowlist.cc
++++ b/chrome/browser/extensions/component_extensions_allowlist/allowlist.cc
+@@ -91,6 +91,7 @@ bool IsComponentExtensionAllowlisted(const std::string& extension_id) {
+ bool IsComponentExtensionAllowlisted(int manifest_resource_id) {
+   switch (manifest_resource_id) {
+     // Please keep the list in alphabetical order.
++    case IDR_ANYKARAOKE_EXTENSION_MANIFEST:
+ #if BUILDFLAG(ENABLE_HANGOUT_SERVICES_EXTENSION)
+     case IDR_HANGOUT_SERVICES_MANIFEST_V2:
+     case IDR_HANGOUT_SERVICES_MANIFEST_V3:
+diff --git a/chrome/browser/extensions/component_loader.cc b/chrome/browser/extensions/component_loader.cc
+index b64dcc8aca..b934a4c861 100644
+--- a/chrome/browser/extensions/component_loader.cc
++++ b/chrome/browser/extensions/component_loader.cc
+@@ -687,6 +687,11 @@ void ComponentLoader::AddDefaultComponentExtensionsWithBackgroundPages(
+     return;
+   }
+ 
++#if BUILDFLAG(IS_ANDROID)
++  Add(IDR_ANYKARAOKE_EXTENSION_MANIFEST,
++      base::FilePath(FILE_PATH_LITERAL("anykaraoke")));
++#endif  // BUILDFLAG(IS_ANDROID)
++
+   if (!skip_session_components) {
+ #if BUILDFLAG(IS_CHROMEOS)
+     Add(IDR_ECHO_MANIFEST,
+diff --git a/chrome/browser/resources/BUILD.gn b/chrome/browser/resources/BUILD.gn
+index a20bd43697..8257337839 100644
+--- a/chrome/browser/resources/BUILD.gn
++++ b/chrome/browser/resources/BUILD.gn
+@@ -241,6 +241,13 @@ if (enable_extensions_core) {
+     source = "component_extension_resources.grd"
+ 
+     inputs = [
++      "anykaraoke/manifest.json",
++      "anykaraoke/offscreen.html",
++      "anykaraoke/offscreen.js",
++      "anykaraoke/pitch-control.js",
++      "anykaraoke/pitch-worklet.js",
++      "anykaraoke/service-worker.js",
++      "anykaraoke/start-capture.js",
+       "glic/extension/manifest.json",
+       "network_speech_synthesis/mv3/audio.html",
+       "network_speech_synthesis/mv3/audio.js",
+diff --git a/chrome/browser/resources/component_extension_resources.grd b/chrome/browser/resources/component_extension_resources.grd
+index 37f5f7edf2..0d661b6fc6 100644
+--- a/chrome/browser/resources/component_extension_resources.grd
++++ b/chrome/browser/resources/component_extension_resources.grd
+@@ -12,6 +12,14 @@
+   </outputs>
+   <release seq="1">
+     <includes>
++      <include name="IDR_ANYKARAOKE_EXTENSION_MANIFEST" file="anykaraoke/manifest.json" resource_path="anykaraoke/manifest.json" type="BINDATA" />
++      <include name="IDR_ANYKARAOKE_EXTENSION_OFFSCREEN_HTML" file="anykaraoke/offscreen.html" resource_path="anykaraoke/offscreen.html" type="BINDATA" />
++      <include name="IDR_ANYKARAOKE_EXTENSION_OFFSCREEN_JS" file="anykaraoke/offscreen.js" resource_path="anykaraoke/offscreen.js" type="BINDATA" />
++      <include name="IDR_ANYKARAOKE_EXTENSION_PITCH_CONTROL_JS" file="anykaraoke/pitch-control.js" resource_path="anykaraoke/pitch-control.js" type="BINDATA" />
++      <include name="IDR_ANYKARAOKE_EXTENSION_PITCH_WORKLET_JS" file="anykaraoke/pitch-worklet.js" resource_path="anykaraoke/pitch-worklet.js" type="BINDATA" />
++      <include name="IDR_ANYKARAOKE_EXTENSION_SERVICE_WORKER_JS" file="anykaraoke/service-worker.js" resource_path="anykaraoke/service-worker.js" type="BINDATA" />
++      <include name="IDR_ANYKARAOKE_EXTENSION_START_CAPTURE_JS" file="anykaraoke/start-capture.js" resource_path="anykaraoke/start-capture.js" type="BINDATA" />
++
+       <include name="IDR_NETWORK_SPEECH_SYNTHESIS_JS" file="network_speech_synthesis/tts_extension.js" type="BINDATA" />
+ 
+       <include name="IDR_NETWORK_SPEECH_SYNTHESIS_MV3_AUDIO_HTML" file="network_speech_synthesis/mv3/audio.html" type="BINDATA" />
+diff --git a/chrome/browser/resources/anykaraoke/manifest.json b/chrome/browser/resources/anykaraoke/manifest.json
+new file mode 100644
+index 0000000000..91f7760eeb
+--- /dev/null
++++ b/chrome/browser/resources/anykaraoke/manifest.json
+@@ -0,0 +1,37 @@
++{
++  "manifest_version": 3,
++  "name": "AnyKaraoke Audio",
++  "version": "1.0.0",
++  "permissions": [
++    "offscreen",
++    "tabCapture"
++  ],
++  "host_permissions": [
++    "https://anykaraoke.pages.dev/*"
++  ],
++  "background": {
++    "service_worker": "service-worker.js"
++  },
++  "content_scripts": [
++    {
++      "matches": [
++        "https://anykaraoke.pages.dev/*"
++      ],
++      "js": [
++        "pitch-control.js"
++      ],
++      "run_at": "document_start",
++      "world": "MAIN"
++    },
++    {
++      "matches": [
++        "https://anykaraoke.pages.dev/*"
++      ],
++      "js": [
++        "start-capture.js"
++      ],
++      "run_at": "document_start"
++    }
++  ],
++  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAscJluL7WrCCsRaVzaxhLpovx+xiQvFURRoikwujCpW8Lya3O3lgm6FGjoI/B83UyKjkRJikIDkIhxQmYUP0Mh/Lcty6Y9z+7ToGPfKOpqiMeppl7Vv6RZQTDtprPXA8e5eQQorDai6d8VkfJ6ZAZRMbdycbMNmmuoVop3F2xuKGVibfmErZNzigN1eGVXG4vJNFrVBwdsCoC8r98k8bqK4DnNE+VYLZ78BrVwtSdQCgG9oqZBpSQfSh1QDtWHayRPSoK9h4SmvhAS1nv1ihh4A5xpi2ECliH0n4MvNxHDqo21lSrGDX4cwWVUnHF5iiCBZlOMaelJPvc6rH5UABHFwIDAQAB"
++}
+diff --git a/chrome/browser/resources/anykaraoke/offscreen.html b/chrome/browser/resources/anykaraoke/offscreen.html
+new file mode 100644
+index 0000000000..93a88c5da8
+--- /dev/null
++++ b/chrome/browser/resources/anykaraoke/offscreen.html
+@@ -0,0 +1,3 @@
++<!doctype html>
++<meta charset="utf-8">
++<script src="offscreen.js"></script>
+diff --git a/chrome/browser/resources/anykaraoke/offscreen.js b/chrome/browser/resources/anykaraoke/offscreen.js
+new file mode 100644
+index 0000000000..1b9923f6da
+--- /dev/null
++++ b/chrome/browser/resources/anykaraoke/offscreen.js
+@@ -0,0 +1,92 @@
++let stream;
++let context;
++let shifter;
++let currentSemitones = 0;
++let appliedSemitones = 0;
++let capturedDocumentId;
++let pitchRequestId = 0;
++const pendingPitchRequests = new Map();
++
++function applyPitch(semitones) {
++  if (!shifter) {
++    return Promise.reject(new Error("pitch worklet unavailable"));
++  }
++
++  const requestId = ++pitchRequestId;
++  shifter.port.postMessage({ semitones, requestId });
++  return new Promise((resolve, reject) => {
++    const timeout = setTimeout(() => {
++      pendingPitchRequests.delete(requestId);
++      reject(new Error("pitch worklet response timed out"));
++    }, 2000);
++    pendingPitchRequests.set(requestId, { resolve, timeout });
++  });
++}
++
++chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
++  if (message?.type === "apply-pitch" && !sender.tab) {
++    const captureIsCurrent =
++      typeof message.documentId === "string" &&
++      message.documentId === capturedDocumentId &&
++      stream?.getAudioTracks().some(track => track.readyState === "live") &&
++      context?.state === "running";
++    if (!captureIsCurrent) {
++      sendResponse({ ok: false, needsCapture: true });
++      return;
++    }
++    currentSemitones = message.semitones;
++    applyPitch(currentSemitones)
++      .then(semitones => {
++        console.log("[AnyKaraoke] offscreen pitch applied", semitones);
++        sendResponse({ ok: true, semitones });
++      })
++      .catch(error => sendResponse({ ok: false, error: String(error) }));
++    return true;
++  }
++
++  if (message?.type !== "consume-stream" || sender.tab) return;
++
++  (async () => {
++    stream?.getTracks().forEach(track => track.stop());
++    await context?.close();
++
++    stream = await navigator.mediaDevices.getUserMedia({
++      audio: {
++        mandatory: {
++          chromeMediaSource: "tab",
++          chromeMediaSourceId: message.streamId
++        }
++      },
++      video: false
++    });
++    context = new AudioContext();
++    await context.audioWorklet.addModule("pitch-worklet.js");
++    shifter = new AudioWorkletNode(context, "karaoke-pitch-shifter");
++    shifter.port.onmessage = event => {
++      const requestId = event.data?.requestId;
++      const request = pendingPitchRequests.get(requestId);
++      if (!request || !Number.isFinite(event.data?.semitones)) return;
++      clearTimeout(request.timeout);
++      pendingPitchRequests.delete(requestId);
++      appliedSemitones = event.data.semitones;
++      request.resolve(appliedSemitones);
++    };
++    currentSemitones = message.semitones || 0;
++    capturedDocumentId = message.documentId;
++    context.createMediaStreamSource(stream).connect(shifter).connect(context.destination);
++    await context.resume();
++    await applyPitch(currentSemitones);
++    console.log(
++      "[AnyKaraoke] pitch worklet audio graph running",
++      context.state
++    );
++    return { ok: true };
++  })()
++    .then(sendResponse)
++    .catch(error => {
++      console.error("[AnyKaraoke] offscreen failed", error);
++      sendResponse({ ok: false, error: String(error) });
++    });
++
++  return true;
++});
+diff --git a/chrome/browser/resources/anykaraoke/pitch-control.js b/chrome/browser/resources/anykaraoke/pitch-control.js
+new file mode 100644
+index 0000000000..40d98a6024
+--- /dev/null
++++ b/chrome/browser/resources/anykaraoke/pitch-control.js
+@@ -0,0 +1,10 @@
++window.PitchControl = Object.freeze({
++  setPitch(value) {
++    const semitones = Number.isFinite(value)
++      ? Math.max(-6, Math.min(6, Math.trunc(value)))
++      : 0;
++    window.dispatchEvent(
++      new CustomEvent("anykaraoke-set-pitch", { detail: { semitones } })
++    );
++  }
++});
+diff --git a/chrome/browser/resources/anykaraoke/pitch-worklet.js b/chrome/browser/resources/anykaraoke/pitch-worklet.js
+new file mode 100644
+index 0000000000..090029a5df
+--- /dev/null
++++ b/chrome/browser/resources/anykaraoke/pitch-worklet.js
+@@ -0,0 +1,73 @@
++class KaraokePitchShifter extends AudioWorkletProcessor {
++  constructor() {
++    super();
++    this.semitones = 0;
++    this.phase = 0;
++    this.size = 16384;
++    this.mask = this.size - 1;
++    this.writeIndex = 0;
++    this.buffers = [];
++    this.port.onmessage = event => {
++      if (Number.isFinite(event.data?.semitones)) {
++        this.semitones = Math.max(-6, Math.min(6, event.data.semitones));
++        this.port.postMessage({
++          semitones: this.semitones,
++          requestId: event.data.requestId
++        });
++      }
++    };
++  }
++
++  read(buffer, position) {
++    const base = Math.floor(position);
++    const fraction = position - base;
++    const a = buffer[base & this.mask];
++    const b = buffer[(base + 1) & this.mask];
++    return a + (b - a) * fraction;
++  }
++
++  process(inputs, outputs) {
++    const input = inputs[0];
++    const output = outputs[0];
++    if (!input.length) return true;
++    while (this.buffers.length < output.length) {
++      this.buffers.push(new Float32Array(this.size));
++    }
++
++    const ratio = Math.pow(2, this.semitones / 12);
++    const range = 4096;
++    const phaseStep = Math.abs(1 - ratio) / range;
++
++    for (let frame = 0; frame < output[0].length; frame += 1) {
++      for (let channel = 0; channel < output.length; channel += 1) {
++        const source = input[Math.min(channel, input.length - 1)];
++        this.buffers[channel][this.writeIndex] = source[frame] || 0;
++      }
++
++      const phaseA = this.phase;
++      const phaseB = (this.phase + 0.5) % 1;
++      const delayA = ratio >= 1 ? range * (1 - phaseA) + 256 : range * phaseA + 256;
++      const delayB = ratio >= 1 ? range * (1 - phaseB) + 256 : range * phaseB + 256;
++      const gainA = 0.5 - 0.5 * Math.cos(2 * Math.PI * phaseA);
++      const gainB = 0.5 - 0.5 * Math.cos(2 * Math.PI * phaseB);
++      const gainSum = Math.max(0.001, gainA + gainB);
++
++      for (let channel = 0; channel < output.length; channel += 1) {
++        if (this.semitones === 0) {
++          output[channel][frame] =
++            this.buffers[channel][(this.writeIndex - 256) & this.mask];
++        } else {
++          const a = this.read(this.buffers[channel], this.writeIndex - delayA);
++          const b = this.read(this.buffers[channel], this.writeIndex - delayB);
++          output[channel][frame] = (a * gainA + b * gainB) / gainSum;
++        }
++      }
++
++      this.writeIndex = (this.writeIndex + 1) & this.mask;
++      this.phase = (this.phase + phaseStep) % 1;
++    }
++    return true;
++  }
++}
++
++registerProcessor("karaoke-pitch-shifter", KaraokePitchShifter);
+diff --git a/chrome/browser/resources/anykaraoke/service-worker.js b/chrome/browser/resources/anykaraoke/service-worker.js
+new file mode 100644
+index 0000000000..44a1262e92
+--- /dev/null
++++ b/chrome/browser/resources/anykaraoke/service-worker.js
+@@ -0,0 +1,94 @@
++async function ensureOffscreenDocument() {
++  if (await chrome.offscreen.hasDocument()) return;
++  await chrome.offscreen.createDocument({
++    url: "offscreen.html",
++    reasons: ["USER_MEDIA", "AUDIO_PLAYBACK"],
++    justification: "Play captured AnyKaraoke tab audio through Web Audio"
++  });
++}
++
++let currentSemitones = 0;
++let passthroughPromise;
++let passthroughDocumentId;
++
++async function ensurePassthrough(tabId, documentId, force = false) {
++  if (!force && passthroughPromise && passthroughDocumentId === documentId) {
++    return passthroughPromise;
++  }
++  passthroughDocumentId = documentId;
++
++  passthroughPromise = (async () => {
++    console.log("[AnyKaraoke] capture requested", tabId, documentId);
++    await ensureOffscreenDocument();
++    console.log("[AnyKaraoke] offscreen document ready");
++    const streamId = await chrome.tabCapture.getMediaStreamId({
++      targetTabId: tabId
++    });
++    console.log("[AnyKaraoke] tab stream id created");
++    const result = await chrome.runtime.sendMessage({
++      type: "consume-stream",
++      streamId,
++      documentId,
++      semitones: currentSemitones
++    });
++    if (!result?.ok) throw new Error(result?.error || "offscreen capture failed");
++    console.log("[AnyKaraoke] passthrough active");
++  })();
++
++  try {
++    await passthroughPromise;
++  } catch (error) {
++    passthroughPromise = undefined;
++    passthroughDocumentId = undefined;
++    throw error;
++  }
++}
++
++chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
++  if (message?.type === "set-pitch") {
++    if (!Number.isInteger(message.semitones) ||
++        message.semitones < -6 || message.semitones > 6 ||
++        typeof message.documentId !== "string") return;
++    currentSemitones = message.semitones;
++    (async () => {
++      if (!sender.tab?.id) throw new Error("AnyKaraoke tab unavailable");
++      let result;
++      try {
++        result = await chrome.runtime.sendMessage({
++          type: "apply-pitch",
++          semitones: currentSemitones,
++          documentId: message.documentId
++        });
++      } catch {}
++      if (!result?.ok) {
++        await ensurePassthrough(sender.tab.id, message.documentId, true);
++        result = await chrome.runtime.sendMessage({
++          type: "apply-pitch",
++          semitones: currentSemitones,
++          documentId: message.documentId
++        });
++      }
++      if (!result?.ok) throw new Error(result?.error || "pitch receiver unavailable");
++      console.log("[AnyKaraoke] pitch forwarded", result.semitones);
++      return result;
++    })().then(sendResponse).catch(error => {
++      sendResponse({ ok: false, error: String(error) });
++    });
++    return true;
++  }
++
++  if (message?.type !== "start-passthrough" || !sender.tab?.id ||
++      typeof message.documentId !== "string") return;
++
++  (async () => {
++    await ensurePassthrough(sender.tab.id, message.documentId);
++    return { ok: true };
++  })()
++    .then(sendResponse)
++    .catch(error => {
++      console.error("[AnyKaraoke] capture failed", error);
++      sendResponse({ ok: false, error: String(error) });
++    });
++
++  return true;
++});
+diff --git a/chrome/browser/resources/anykaraoke/start-capture.js b/chrome/browser/resources/anykaraoke/start-capture.js
+new file mode 100644
+index 0000000000..5ab19b9c82
+--- /dev/null
++++ b/chrome/browser/resources/anykaraoke/start-capture.js
+@@ -0,0 +1,44 @@
++let requested = false;
++const documentId = crypto.randomUUID();
++
++window.addEventListener("anykaraoke-set-pitch", event => {
++  const value = event.detail?.semitones;
++  if (!Number.isInteger(value) || value < -6 || value > 6) return;
++  chrome.runtime.sendMessage(
++    { type: "set-pitch", semitones: value, documentId },
++    response => {
++      if (chrome.runtime.lastError || !response?.ok) {
++        console.error(
++          "[AnyKaraoke] pitch update failed",
++          chrome.runtime.lastError?.message || response?.error
++        );
++        return;
++      }
++      console.info("[AnyKaraoke] pitch applied", response.semitones);
++    }
++  );
++});
++
++document.addEventListener(
++  "click",
++  () => {
++    if (requested) return;
++    requested = true;
++    console.log("[AnyKaraoke] user gesture received");
++    chrome.runtime.sendMessage(
++      { type: "start-passthrough", documentId },
++      response => {
++        if (chrome.runtime.lastError || !response?.ok) {
++          requested = false;
++          console.error(
++            "[AnyKaraoke] capture failed:",
++            chrome.runtime.lastError?.message || response?.error || "unknown error"
++          );
++        } else {
++          console.info("[AnyKaraoke] tab audio passthrough started");
++        }
++      }
++    );
++  },
++  { capture: true }
++);

@@ -1,0 +1,31 @@
+diff --git a/ui/gl/gl_fence_egl.cc b/ui/gl/gl_fence_egl.cc
+index d5ad54f8840f2..d3aee1324a047 100644
+--- a/ui/gl/gl_fence_egl.cc
++++ b/ui/gl/gl_fence_egl.cc
+@@ -34,8 +34,10 @@ std::unique_ptr<GLFenceEGL> GLFenceEGL::Create() {
+           : EGL_SYNC_FENCE_KHR;
+ 
+   auto fence = Create(syncType, nullptr);
+-  // Default creation isn't supposed to fail.
+-  DCHECK(fence);
++  // Some Android EGL drivers advertise fence support but can still reject a
++  // fence at runtime. Callers already handle a null fence as an unavailable
++  // release fence, so do not crash the GPU process in that case.
++  DLOG_IF(ERROR, !fence) << "Failed to create an EGL fence";
+   return fence;
+ }
+ 
+diff --git a/gpu/command_buffer/service/shared_image/skia_vk_android_image_representation.cc b/gpu/command_buffer/service/shared_image/skia_vk_android_image_representation.cc
+index f8c895a2ae970..92b7fae895bad 100644
+--- a/gpu/command_buffer/service/shared_image/skia_vk_android_image_representation.cc
++++ b/gpu/command_buffer/service/shared_image/skia_vk_android_image_representation.cc
+@@ -257,7 +257,8 @@ void SkiaVkAndroidImageRepresentation::EndAccess(bool readonly) {
+     SemaphoreHandle semaphore_handle = vk_implementation()->GetSemaphoreHandle(
+         vk_device(), end_access_semaphore_);
+     sync_fd = semaphore_handle.TakeHandle();
+-    DCHECK(sync_fd.is_valid());
++    DLOG_IF(ERROR, !sync_fd.is_valid())
++        << "Vulkan end-access semaphore did not provide a sync fd";
+   }
+ 
+   if (readonly) {

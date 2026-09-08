@@ -72,7 +72,7 @@ Download the latest version from [GitHub Releases](https://github.com/maga32/Any
 
 ### Android app
 
-The Android app supports Android 10 or later and uses Android's screen/audio capture permission to process media audio. Approve the capture request when the app starts. On Android 14 or later, it requests full-screen capture.
+Use the app when you need to change the pitch of audio on an Android device.
 
 Download the latest APK from [GitHub Releases](https://github.com/maga32/AnyKaraoke/releases/latest).
 

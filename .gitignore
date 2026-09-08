@@ -18,8 +18,9 @@ yarn-error.log*
 *.keystore
 keystore.properties
 
-# Locally extracted Android packages (published through GitHub Releases)
+# Generated Android packages (published through GitHub Releases)
 android/dist/
+android-browser/dist/
 
 # Electron dependencies and generated desktop packages
 electron/node_modules/
