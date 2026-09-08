@@ -27,6 +27,17 @@ const pitchDialog = document.querySelector("#pitch-dialog");
 const pitchEnable = document.querySelector("#pitch-enable");
 const pitchSkip = document.querySelector("#pitch-skip");
 const hasNativePitchControl = typeof window.PitchControl !== "undefined";
+const platform = navigator.userAgentData?.platform || navigator.platform || "";
+const isLinuxDesktop = /Linux/i.test(platform) && !/Android/i.test(navigator.userAgent);
+
+function focusMainControl() {
+  requestAnimationFrame(() => elements.fullscreen.focus());
+}
+
+function closePitchDialog() {
+  pitchDialog.close();
+  focusMainControl();
+}
 
 const params = new URLSearchParams(location.search);
 let room = params.get("room");
@@ -50,7 +61,8 @@ if (!hasNativePitchControl) {
     }
   });
   pitchDialog.showModal();
-  pitchSkip.addEventListener("click", () => pitchDialog.close());
+  requestAnimationFrame(() => pitchEnable.focus());
+  pitchSkip.addEventListener("click", closePitchDialog);
   pitchEnable.addEventListener("click", () => {
     const processorUrl = new URL("/pitch/", location.origin);
     processorUrl.searchParams.set("room", room);
@@ -59,9 +71,11 @@ if (!hasNativePitchControl) {
       showNotice(t("popupBlocked"), true);
       return;
     }
-    pitchDialog.close();
+    closePitchDialog();
     webPitchChannel.postMessage({ type: "pitch", semitones: key });
   });
+} else {
+  focusMainControl();
 }
 
 const remoteUrl = new URL("/remote/", location.origin);
@@ -335,13 +349,36 @@ if (shouldRestore) {
 
 elements.fullscreen.addEventListener("click", async () => {
   try {
-    if (window.AppControl?.toggleFullscreen) await window.AppControl.toggleFullscreen();
-    else if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+    if (isLinuxDesktop) {
+      showNotice(t("fullscreenUseF11"));
+    } else if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
     else await document.exitFullscreen();
   } catch {
     showNotice(t("fullscreenFailed"));
   }
 });
+
+document.addEventListener("keydown", event => {
+  if (pitchDialog.open && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
+    event.preventDefault();
+    if (event.key === "ArrowLeft" || event.key === "ArrowUp") pitchSkip.focus();
+    else pitchEnable.focus();
+    return;
+  }
+
+  if (document.activeElement !== elements.fullscreen) return;
+  if (event.key === "ArrowRight") {
+    event.preventDefault();
+    setListOpen(true);
+  } else if (event.key === "ArrowLeft") {
+    event.preventDefault();
+    setListOpen(false);
+  }
+});
+
+function disablePlayerCaptions() {
+  player?.unloadModule?.("captions");
+}
 
 window.onYouTubeIframeAPIReady = () => {
   player = new window.YT.Player("youtube-player", {
@@ -353,14 +390,19 @@ window.onYouTubeIframeAPIReady = () => {
       rel: 0,
       playsinline: 1,
       modestbranding: 1,
+      cc_load_policy: 0,
       origin: location.origin
     },
     events: {
       onReady: () => {
         playerReady = true;
+        disablePlayerCaptions();
         if (pendingLoad) loadCurrent(pendingLoad.autoplay);
       },
       onStateChange: event => {
+        if (event.data === window.YT.PlayerState.CUED || event.data === window.YT.PlayerState.PLAYING) {
+          disablePlayerCaptions();
+        }
         if (event.data !== window.YT.PlayerState.UNSTARTED) elements.playerNotice.hidden = true;
         if (event.data === window.YT.PlayerState.ENDED) advance({ autoplay: true });
       },

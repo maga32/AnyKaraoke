@@ -16,13 +16,9 @@ To use the local web server instead of the deployed site:
 ANYKARAOKE_URL=http://127.0.0.1:5500 npm start
 ```
 
-The website remains authoritative for UI and playback. The preload exposes only `PitchControl.setPitch(semitones)` and `AppControl.toggleFullscreen()` and does not expose Node.js to remote content.
+The website remains authoritative for UI and playback. The preload exposes only `PitchControl.setPitch(semitones)` and does not expose Node.js to remote content.
 
-The app starts as a regular 1280×720 resizable window with the native title bar and close button. Full screen is entered or exited only when the user presses the full-screen button provided by the website.
-
-On Linux Wayland sessions the website's full-screen control maximizes and
-restores the normal window instead of invoking Electron's native full-screen
-transition. Other Linux sessions retain native full screen.
+The app starts as a regular 1280×720 resizable window with the native title bar and close button. On Linux, use F11 to enter or leave full screen. The website does not invoke the Fullscreen API or an Electron-specific full-screen bridge on Linux.
 
 Development windows, packaged Windows/Linux windows, macOS app bundles, and the macOS Dock use the shared AnyKaraoke 512px app icon from the web assets.
 

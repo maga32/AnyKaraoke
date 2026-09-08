@@ -106,3 +106,5 @@ if (lacksDisplayAudioCapture) {
   setStatus(t("unsupportedAudio"), "error");
   unsupportedHelp.hidden = false;
 }
+
+if (!startButton.disabled) requestAnimationFrame(() => startButton.focus());

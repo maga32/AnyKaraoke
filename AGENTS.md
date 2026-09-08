@@ -63,6 +63,7 @@ Cloudflare Pages에서 `/remote`와 `/remote/`가 동작하도록 실제 `/remot
 - 나머지 영역은 YouTube 플레이어가 가능한 한 빈틈없이 채운다.
 - 영상 비율을 유지하되 화면의 핵심 영역을 최대한 크게 쓴다.
 - 브라우저 전체화면 진입이 필요하면 명시적인 사용자 동작으로 실행할 수 있는 컨트롤을 제공한다. 브라우저의 자동재생/전체화면 제한을 고려한다.
+- 키 변경 시작 안내창은 TV 리모컨과 키보드의 방향키로 두 버튼을 선택하고 확인 키로 실행할 수 있어야 한다. 안내창이 닫히면 전체화면 버튼에 포커스를 둔다. 이 상태에서 오른쪽 방향키는 목록을 열고 왼쪽 방향키는 목록을 닫는다.
 
 ### 목록 패널 모드
 
@@ -79,6 +80,7 @@ Cloudflare Pages에서 `/remote`와 `/remote/`가 동작하도록 실제 `/remot
 ### 재생과 예약목록
 
 - 메인은 YouTube IFrame Player API로 재생, 일시정지, 마디점프(현재 위치에서 5초 앞으로 이동), 영상 종료를 제어/감지한다.
+- 메인 YouTube 플레이어의 자막은 영상 준비와 재생 시 자동으로 끄며, 리모컨의 재생 가능 여부 검사 플레이어는 변경하지 않는다.
 - 현재 곡이 정상 종료되면 예약목록의 첫 곡을 현재 곡으로 승격해 자동 재생한다.
 - 다음 곡이 없으면 플레이어를 종료/대기 상태로 전환한다.
 - `취소`는 현재 곡을 종료하고 다음 예약곡을 현재 곡(목록 인덱스 0)으로 옮기되, 새 현재 곡은 자동재생하지 않고 정지 또는 일시정지 상태로 둔다.
@@ -209,7 +211,7 @@ Cloudflare Pages에서 `/remote`와 `/remote/`가 동작하도록 실제 `/remot
 - 송신 버튼은 실수로 연속 입력되지 않도록 필요한 범위에서 짧게 debounce/throttle한다.
 - QR 코드 라이브러리를 외부 CDN에서 불러온다면 로드 실패 시에도 텍스트 URL은 항상 남아 있어야 한다.
 - 메인의 텍스트 리모컨 URL은 항상 새 탭 또는 새 창으로 연다. Android WebView에서는 이 새 창 요청을 외부 브라우저로 전달한다.
-- 네이티브 `PitchControl` 브리지가 없는 메인 페이지에서는 HTML 대화상자로 데스크톱 오디오 공유 기반 피치 처리를 안내한다. 메인과 별도의 피치 처리창을 열고, 그 창의 사용자 클릭 이벤트에서 `getDisplayMedia()`를 호출해 노래방 메인 탭과 탭 오디오 공유를 안내한다. 원음은 메인 탭에서 억제하고 처리음은 별도 창에서 출력하며, 키 값은 `BroadcastChannel`로 동기화한다. 네이티브 앱에서는 이 대화상자와 웹 캡처를 표시하지 않는다.
+- 네이티브 `PitchControl` 브리지가 없는 메인 페이지에서는 HTML 대화상자로 데스크톱 오디오 공유 기반 피치 처리를 안내한다. 메인과 별도의 피치 처리창을 열고, 그 창의 사용자 클릭 이벤트에서 `getDisplayMedia()`를 호출해 노래방 메인 탭과 탭 오디오 공유를 안내한다. 리시버가 열리면 활성화된 `오디오 공유 시작` 버튼에 자동으로 포커스를 둔다. 원음은 메인 탭에서 억제하고 처리음은 별도 창에서 출력하며, 키 값은 `BroadcastChannel`로 동기화한다. 네이티브 앱에서는 이 대화상자와 웹 캡처를 표시하지 않는다.
 - Firefox처럼 `getDisplayMedia()`는 제공하지만 공유 화면의 오디오 트랙을 지원하지 않는 브라우저에서는 리시버의 공유 선택창을 열지 않는다. 오디오 공유 미지원 안내와 다른 브라우저 또는 App 링크를 즉시 표시한다.
 - YouTube embed와 외부 스크립트가 실패했을 때 빈 화면 대신 오류/재시도 상태를 표시한다.
 - YouTube IFrame Player에는 현재 배포 사이트의 `origin`과 적절한 referrer 정책을 전달한다. 오류 101/150(업로더의 외부 재생 금지)과 오류 153(Referer 또는 클라이언트 식별 누락)을 구분해 표시한다. 업로더가 embed를 금지한 영상은 클라이언트 코드로 우회하지 않는다.
@@ -307,9 +309,9 @@ Android 네이티브 캡처 안내, 권한 오류, 브라우저 오류와 피치
 
 `/electron`에는 Windows, macOS, Linux용 최소 Electron 셸을 둔다. 앱은 `https://AnyKaraoke.pages.dev/`의 메인 페이지를 그대로 열며, 웹 UI와 일반 기능은 Cloudflare Pages 배포를 통해 갱신한다. Electron에는 원격 페이지의 Node.js 접근을 허용하지 않고 `contextIsolation`과 sandbox를 유지한 채 `PitchControl.setPitch()`만 preload로 제공한다.
 
-Electron 앱은 배포판과 개발판 모두 기본적으로 제목 표시줄과 닫기 버튼이 있는 1280×720 크기의 조절 가능한 일반 창으로 실행한다. 전체화면은 앱이 강제하지 않고 사용자가 웹의 전체화면 버튼으로 진입하거나 해제할 때만 적용한다. 웹의 전체화면 버튼은 Electron에서 제한된 `AppControl.toggleFullscreen()` 브리지를 사용하고 일반 브라우저에서는 Fullscreen API를 사용한다.
+Electron 앱은 배포판과 개발판 모두 기본적으로 제목 표시줄과 닫기 버튼이 있는 1280×720 크기의 조절 가능한 일반 창으로 실행한다. Linux에서는 일반 브라우저와 Electron 모두 사용자가 F11로 전체화면을 진입하고 해제한다. 웹의 전체화면 버튼은 Linux 데스크톱에서 Fullscreen API를 호출하지 않고 F11 안내를 표시한다. Android는 이 Linux 데스크톱 분기에서 제외한다. Electron은 `AppControl` 전체화면 브리지를 제공하지 않는다. Windows와 macOS의 웹 전체화면 버튼은 기존 Fullscreen API를 사용한다.
 
-Linux GNOME Wayland 환경에서는 Electron의 네이티브 전체화면 전환이 시스템 입력과 화면을 멈추게 하는 실기기 문제가 확인됐으므로 웹의 전체화면 버튼이 `BrowserWindow.maximize()`와 `unmaximize()`를 전환한다. Electron 시작 인자, Ozone 플랫폼, 샌드박스 설정과 패키징 구조는 변경하지 않는다. macOS, Windows와 Wayland가 아닌 Linux에서는 기존 전체화면 동작을 유지한다.
+Linux GNOME Wayland 환경에서 웹 Fullscreen API와 Electron 전체화면 브리지가 시스템 입력과 화면을 멈추게 하는 실기기 문제가 확인됐지만, 일반 브라우저와 Electron의 F11 전체화면은 정상 동작한다. Electron 시작 인자, Ozone 플랫폼, 샌드박스 설정과 패키징 구조는 변경하지 않는다.
 
 Electron 개발 창, Windows/Linux 실행 창, macOS 앱 번들과 Dock에는 웹과 Android에서 사용하는 AnyKaraoke 앱 아이콘을 공통으로 적용한다. 패키징 시 런타임 창에서도 사용할 수 있도록 아이콘 파일을 별도 resource로 포함한다.
 

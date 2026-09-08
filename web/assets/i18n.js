@@ -40,6 +40,20 @@ const extras = {
 };
 for (const locale of localeNames) extraKeys.forEach((key, index) => { messages[locale][key] = extras[locale][index]; });
 
+const fullscreenUseF11 = {
+  ko: "Linux에서는 F11을 눌러 전체 화면을 사용해 주세요.",
+  en: "Press F11 to use full screen on Linux.",
+  ja: "LinuxではF11キーを押して全画面表示にしてください。",
+  zh: "在 Linux 上请按 F11 进入全屏。",
+  es: "Pulsa F11 para usar la pantalla completa en Linux.",
+  pt: "Pressione F11 para usar a tela cheia no Linux.",
+  id: "Tekan F11 untuk menggunakan layar penuh di Linux.",
+  fr: "Appuyez sur F11 pour utiliser le plein écran sous Linux."
+};
+for (const locale of Object.keys(fullscreenUseF11)) {
+  messages[locale].fullscreenUseF11 = fullscreenUseF11[locale];
+}
+
 const tempoTranslations = {
   ja:["テンポ調整","遅く","標準速度","速く","テンポ {tempo}"],
   zh:["速度调整","减慢","正常速度","加快","速度 {tempo}"],

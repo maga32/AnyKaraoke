@@ -30,10 +30,6 @@ contextBridge.exposeInMainWorld("PitchControl", Object.freeze({
   setPitch: sendPitch
 }));
 
-contextBridge.exposeInMainWorld("AppControl", Object.freeze({
-  toggleFullscreen: () => ipcRenderer.invoke("window:toggle-fullscreen")
-}));
-
 ipcRenderer.on("pitch:update", (_event, value) => {
   sendPitch(value);
 });
