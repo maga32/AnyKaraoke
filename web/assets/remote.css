@@ -42,11 +42,20 @@ input::placeholder { color:#5f5964; }
 .form-message { min-height:19px; margin:10px 1px 0; color:#8e8793; font-size:11px; }
 .form-message[data-state="error"] { color:#ff6b86; }
 .form-message[data-state="success"] { color:#37dca0; }
+.form-message a { color:#79a8ff; font-weight:800; text-underline-offset:3px; }
 .preview { position:fixed; left:0; bottom:0; width:200px; height:200px; overflow:hidden; opacity:0; pointer-events:none; }
 .preview iframe { width:100%; height:100%; border:0; }
 .reserve-actions { display:grid; grid-template-columns:repeat(3,1fr); gap:9px; margin-top:13px; }
 .reserve-actions .priority { border-color:#f3b74a; background:linear-gradient(135deg,#f6c65b,#d78722); color:#211507; }
 .reserve-actions .favorite { border-color:#65436a; background:linear-gradient(135deg,#34243b,#221925); }
+.search-results { margin-top:14px; }
+.search-results h3 { margin:0 0 8px; color:#aaa2ad; font-size:12px; letter-spacing:.08em; }
+.search-results ul { max-height:390px; margin:0; padding:0; overflow-y:auto; overscroll-behavior:contain; list-style:none; border:1px solid #302a34; border-radius:14px; background:#121016; scrollbar-gutter:stable; }
+.search-results li + li { border-top:1px solid #27222b; }
+.search-result { display:grid; width:100%; min-height:78px; padding:8px; grid-template-columns:106px minmax(0,1fr); gap:11px; align-items:center; border:0; background:transparent; color:#f8f3f8; text-align:left; cursor:pointer; }
+.search-result:hover,.search-result:focus-visible { background:#211b24; }
+.search-result img { width:106px; height:60px; border-radius:8px; background:#28232b; object-fit:cover; }
+.search-result span { display:-webkit-box; overflow:hidden; font-size:13px; font-weight:700; line-height:1.4; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
 [hidden] { display:none !important; }
 .favorites-section { margin-top:13px; border:1px solid #302a34; border-radius:15px; background:#121016; overflow:hidden; }
 .favorites-toggle { display:flex; width:100%; min-height:49px; padding:0 16px; align-items:center; justify-content:space-between; border:0; background:transparent; color:#f8f3f8; font-size:13px; font-weight:800; cursor:pointer; }

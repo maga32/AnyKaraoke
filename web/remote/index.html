@@ -31,9 +31,9 @@
       <section class="reserve-section" aria-labelledby="reserve-heading">
         <div class="section-title"><h2 id="reserve-heading" data-i18n="reserveSong">곡 예약</h2><span>YOUTUBE</span></div>
         <form id="reserve-form" novalidate>
-          <label for="youtube-url" data-i18n="youtubeLink">YouTube 링크</label>
+          <label for="youtube-url" data-i18n="youtubeLinkOrSearch">YouTube 링크 또는 검색어</label>
           <div class="input-row">
-            <input id="youtube-url" name="url" type="url" inputmode="url" autocomplete="url" placeholder="youtube.com/watch?v=…" required>
+            <input id="youtube-url" name="url" type="search" autocomplete="off" placeholder="YouTube 링크 또는 검색어" data-i18n-placeholder="youtubeLinkOrSearchPlaceholder" required>
             <button type="submit" id="lookup-button" data-i18n="check">확인</button>
           </div>
           <div class="title-field" id="title-field" hidden>
@@ -50,6 +50,10 @@
             <button type="button" id="favorite-add" class="favorite" data-i18n="addFavorite">즐겨찾기</button>
           </div>
         </form>
+        <section class="search-results" id="search-results" aria-labelledby="search-results-heading" hidden>
+          <h3 id="search-results-heading" data-i18n="searchResults">검색 결과</h3>
+          <ul id="search-results-list"></ul>
+        </section>
       </section>
 
       <section class="favorites-section">

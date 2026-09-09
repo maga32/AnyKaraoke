@@ -1,5 +1,6 @@
 import { isValidRoom, parseYouTubeUrl, createDweetChannel, setConnectionLabel } from "/assets/common.js";
 import { applyTranslations, t } from "/assets/i18n.js";
+import { YOUTUBE_SEARCH_API_KEY, YOUTUBE_SEARCH_API_STORAGE_KEY } from "/assets/youtube-search-config.js";
 
 applyTranslations();
 
@@ -11,6 +12,7 @@ const elements = {
   preview: document.querySelector("#preview"),
   actions: document.querySelector("#reserve-actions"), lookup: document.querySelector("#lookup-button"), normal: document.querySelector("#normal-reserve"),
   priority: document.querySelector("#priority-reserve"), favoriteAdd: document.querySelector("#favorite-add"),
+  searchResults: document.querySelector("#search-results"), searchResultsList: document.querySelector("#search-results-list"),
   favoritesToggle: document.querySelector("#favorites-toggle"), favoritesContent: document.querySelector("#favorites-content"),
   favoritesList: document.querySelector("#favorites-list"), favoritesEmpty: document.querySelector("#favorites-empty"), toast: document.querySelector("#toast")
 };
@@ -25,6 +27,94 @@ let toastTimer;
 let previewPlayer = null;
 let previewPlayerReady = null;
 let pendingPreview = null;
+let searchController = null;
+const searchCache = new Map();
+
+function decodeYouTubeText(value) {
+  return new DOMParser().parseFromString(value, "text/html").documentElement.textContent.trim();
+}
+
+function hideSearchResults() {
+  elements.searchResults.hidden = true;
+  elements.searchResultsList.replaceChildren();
+}
+
+function getYouTubeSearchApiKey() {
+  try {
+    return localStorage.getItem(YOUTUBE_SEARCH_API_STORAGE_KEY)?.trim() || YOUTUBE_SEARCH_API_KEY;
+  } catch {
+    return YOUTUBE_SEARCH_API_KEY;
+  }
+}
+
+function showSearchQuotaMessage() {
+  const link = document.createElement("a");
+  const apiUrl = new URL("/api/", location.origin);
+  apiUrl.searchParams.set("return", location.href);
+  link.href = apiUrl.href;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.textContent = t("yourApi");
+  elements.message.replaceChildren(document.createTextNode(t("searchQuotaBefore")), link, document.createTextNode(t("searchQuotaAfter")));
+  elements.message.dataset.state = "error";
+}
+
+function renderSearchResults(items) {
+  elements.searchResultsList.replaceChildren();
+  for (const item of items) {
+    const videoId = item?.id?.videoId;
+    const snippet = item?.snippet;
+    if (typeof videoId !== "string" || !/^[A-Za-z0-9_-]{11}$/.test(videoId) || typeof snippet?.title !== "string") continue;
+    const title = decodeYouTubeText(snippet.title).slice(0, 160);
+    const thumbnail = snippet.thumbnails?.medium?.url || snippet.thumbnails?.default?.url;
+    const row = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "search-result";
+    button.setAttribute("aria-label", t("selectSearchResult", { title }));
+    const image = document.createElement("img");
+    image.alt = "";
+    image.loading = "lazy";
+    if (typeof thumbnail === "string" && thumbnail.startsWith("https://")) image.src = thumbnail;
+    const label = document.createElement("span");
+    label.textContent = title;
+    button.append(image, label);
+    button.addEventListener("click", () => {
+      elements.url.value = `https://www.youtube.com/watch?v=${videoId}`;
+      elements.title.value = title;
+      lookupVideo();
+    });
+    row.append(button);
+    elements.searchResultsList.append(row);
+  }
+  elements.searchResults.hidden = elements.searchResultsList.childElementCount === 0;
+}
+
+async function searchYouTube(query) {
+  const cacheKey = query.toLocaleLowerCase();
+  if (searchCache.has(cacheKey)) {
+    renderSearchResults(searchCache.get(cacheKey));
+    return;
+  }
+  searchController?.abort();
+  searchController = new AbortController();
+  const endpoint = new URL("https://www.googleapis.com/youtube/v3/search");
+  endpoint.searchParams.set("part", "snippet");
+  endpoint.searchParams.set("type", "video");
+  endpoint.searchParams.set("maxResults", "50");
+  endpoint.searchParams.set("q", query);
+  endpoint.searchParams.set("key", getYouTubeSearchApiKey());
+  const response = await fetch(endpoint, { signal:searchController.signal, mode:"cors" });
+  const data = await response.json();
+  if (!response.ok) {
+    const reasons = Array.isArray(data.error?.errors) ? data.error.errors.map(error => error.reason) : [];
+    throw new Error(reasons.some(reason => reason === "quotaExceeded" || reason === "dailyLimitExceeded") ? "quota" : "search");
+  }
+  const items = Array.isArray(data.items) ? data.items : [];
+  searchCache.set(cacheKey, items);
+  renderSearchResults(items);
+  if (!elements.searchResultsList.childElementCount) throw new Error("empty");
+}
 
 function loadFavorites() {
   try {
@@ -195,14 +285,37 @@ function renderList() {
 }
 
 async function lookupVideo() {
-  const parsed = parseYouTubeUrl(elements.url.value);
+  const input = elements.url.value.trim();
+  const parsed = parseYouTubeUrl(input);
+  if (parsed) searchController?.abort();
   selectedVideo = null;
   elements.actions.hidden = true;
   elements.titleField.hidden = true;
   elements.preview.hidden = true;
   if (!parsed) {
-    elements.message.textContent = t("enterYoutube");
-    elements.message.dataset.state = "error";
+    if (!input) {
+      elements.message.textContent = t("enterYoutubeOrSearch");
+      elements.message.dataset.state = "error";
+      return;
+    }
+    elements.lookup.disabled = true;
+    elements.lookup.textContent = t("searching");
+    elements.message.textContent = t("searchingYouTube");
+    elements.message.dataset.state = "loading";
+    try {
+      await searchYouTube(input);
+      elements.message.textContent = "";
+    } catch (error) {
+      if (error.name === "AbortError") return;
+      if (error.message === "quota") showSearchQuotaMessage();
+      else {
+        elements.message.textContent = t(error.message === "empty" ? "noSearchResults" : "searchFailed");
+        elements.message.dataset.state = "error";
+      }
+    } finally {
+      elements.lookup.disabled = false;
+      elements.lookup.textContent = t("check");
+    }
     return;
   }
 
@@ -299,6 +412,7 @@ async function reserve(priority) {
     elements.preview.hidden = true;
     elements.message.textContent = "";
     selectedVideo = null;
+    hideSearchResults();
   }
 }
 
@@ -355,6 +469,7 @@ document.querySelectorAll("[data-action]").forEach(button => {
 
 elements.form.addEventListener("submit", event => { event.preventDefault(); lookupVideo(); });
 elements.url.addEventListener("input", () => {
+  searchController?.abort();
   selectedVideo = null;
   elements.actions.hidden = true;
   elements.preview.hidden = true;

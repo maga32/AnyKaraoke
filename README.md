@@ -23,7 +23,7 @@ Supported languages: English, Korean, Japanese, Chinese, Spanish, Portuguese, In
 
 ![AnyKaraoke remote](imgs/remote-en.png)
 
-3. Paste a YouTube URL into the remote and select **Check**.
+3. Paste a YouTube URL or enter a search term in the remote, then select **Check**.
 4. Once the video is verified, reserve it normally, place it at the front of the queue, or add it to your favorites.
 5. Use the remote to control playback, pitch, tempo, and the queue display.
 

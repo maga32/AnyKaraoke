@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#121018">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <title data-i18n="apiPageTitle">YouTube API 설정 · AnyKaraoke</title>
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="/assets/api.css">
+</head>
+<body>
+  <main>
+    <a class="back" id="back-to-remote" href="/" data-i18n="backToRemote">← 리모컨으로 돌아가기</a>
+    <small>ANYKARAOKE</small>
+    <h1 data-i18n="apiSettings">YouTube API 설정</h1>
+    <section class="card" aria-labelledby="api-register-heading">
+      <h2 id="api-register-heading" data-i18n="registerApi">API 키 등록</h2>
+      <form id="api-form">
+        <label for="api-key" data-i18n="youtubeApiKey">YouTube Data API 키</label>
+        <div class="input-row">
+          <input id="api-key" type="password" autocomplete="off" spellcheck="false" required data-i18n-placeholder="apiKeyPlaceholder" placeholder="API 키를 입력하세요">
+          <button type="submit" id="api-register" data-i18n="register">등록</button>
+          <button class="reset" type="button" id="api-reset" data-i18n="useDefaultApi">삭제</button>
+        </div>
+        <p id="api-status" role="status"></p>
+      </form>
+      <p class="privacy" data-i18n="apiStoredLocally">API 키는 이 기기의 현재 브라우저에만 저장됩니다.</p>
+    </section>
+    <section class="card guide" aria-labelledby="api-guide-heading">
+      <h2 id="api-guide-heading" data-i18n="freeApiGuide">무료 API 등록 방법</h2>
+      <p class="quota-note" data-i18n="freeApiQuota">무료 API 키 하나로 하루 최대 100회 검색할 수 있습니다.</p>
+      <ol>
+        <li>
+          <span data-i18n="apiGuide1">Google Cloud Console에서 새 프로젝트를 만들거나 기존 프로젝트를 선택합니다.</span>
+          <a class="console-link" href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener noreferrer" data-i18n="openGoogleCloud">Google Cloud Console 열기</a>
+        </li>
+        <li data-i18n="apiGuide2">API 및 서비스의 라이브러리에서 YouTube Data API v3를 찾아 활성화합니다.</li>
+        <li data-i18n="apiGuide3">사용자 인증 정보에서 API 키를 만듭니다.</li>
+        <li data-i18n="apiGuide4">API 제한사항을 YouTube Data API v3로 제한합니다.</li>
+        <li data-i18n="apiGuide5">애플리케이션 제한사항을 웹사이트로 설정합니다.</li>
+        <li>
+          <span data-i18n="apiGuide6">웹사이트 제한사항에 아래 주소들을 추가합니다.</span>
+          <div class="site-list">
+            <div class="site-row"><code>anykaraoke.pages.dev</code><button type="button" class="copy" data-copy="anykaraoke.pages.dev" data-i18n="copy">복사</button></div>
+            <div class="site-row"><code>anykaraoke.pages.dev/*</code><button type="button" class="copy" data-copy="anykaraoke.pages.dev/*" data-i18n="copy">복사</button></div>
+          </div>
+        </li>
+        <li data-i18n="apiGuide7">완성된 키를 위 입력란에 붙여 넣고 등록합니다.</li>
+      </ol>
+    </section>
+  </main>
+  <script type="module" src="/assets/api.js"></script>
+</body>
+</html>
