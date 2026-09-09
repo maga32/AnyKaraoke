@@ -1,5 +1,5 @@
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
-index 1df277aa32..20bf85c370 100644
+index 1df277aa32..f0e24067d0 100644
 --- a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
 @@ -46,6 +46,9 @@ import android.view.WindowManager;
@@ -43,7 +43,7 @@ index 1df277aa32..20bf85c370 100644
          super.onPreCreate();
          mMultiInstanceManager =
                  MultiInstanceManagerFactory.create(
-@@ -1662,6 +1673,32 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+@@ -1662,6 +1673,22 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
  
              super.finishNativeInitialization();
  
@@ -51,16 +51,6 @@ index 1df277aa32..20bf85c370 100644
 +                    mTabModelSelector,
 +                    selector -> {
 +                        selector.selectModel(/* incognito= */ false);
-+                        Tab currentTab =
-+                                TabModelUtils.getCurrentTab(
-+                                        selector.getModel(/* incognito= */ false));
-+                        if (currentTab == null) {
-+                            getTabCreator(/* incognito= */ false)
-+                                    .launchUrl(
-+                                            ANYKARAOKE_START_URL, TabLaunchType.FROM_STARTUP);
-+                        } else {
-+                            currentTab.loadUrl(new LoadUrlParams(ANYKARAOKE_START_URL));
-+                        }
 +                        if (mLayoutManager != null) {
 +                            mLayoutManager.showLayout(LayoutType.BROWSING, /* animate= */ false);
 +                        }
@@ -76,7 +66,7 @@ index 1df277aa32..20bf85c370 100644
              TabbedStartupWindowPolicyDelegate.getInstance().initializeWithNative(profile);
  
              if (!ChromeFeatureList.sAndroidStartupImprovements.isEnabled()) {
-@@ -2488,8 +2525,10 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+@@ -2488,8 +2515,10 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
              boolean shouldShowNtpAsHomeSurfaceAtStartup = false;
              final AtomicBoolean isActiveUrlNtp = new AtomicBoolean(false);
              if (noRestoreState) {
@@ -89,7 +79,32 @@ index 1df277aa32..20bf85c370 100644
              } else {
                  // State should be clear when we start first run and hence we do not need to load
                  // a previous state. This may change the current Model, watch out for initialization
-@@ -3428,6 +3467,48 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+@@ -2778,23 +2807,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+         Log.i(TAG, "#createInitialTab executed.");
+         mPendingInitialTabCreation = false;
+         boolean incognito = mSupportedProfileType == SupportedProfileType.OFF_THE_RECORD;
+-
+-        String url = null;
+-        GURL homepageGurl = HomepageManager.getInstance().getHomepageGurlForZeroTabs(incognito);
+-
+-        ProfileProvider profileProvider = getProfileProviderSupplier().get();
+-        Profile profile =
+-                incognito
+-                        ? profileProvider.getOffTheRecordProfile()
+-                        : profileProvider.getOriginalProfile();
+-        UrlConstantResolver urlConstantResolver = UrlConstantResolverFactory.getForProfile(profile);
+-        // Migrate legacy NTP URLs (chrome://newtab) to the newer format
+-        // (chrome-native://newtab).
+-        if (homepageGurl.isEmpty() || UrlUtilities.isNtpUrl(homepageGurl)) {
+-            url = urlConstantResolver.getNtpUrl();
+-        } else {
+-            url = homepageGurl.getSpec();
+-        }
++        String url = ANYKARAOKE_START_URL;
+         getTabCreator(incognito).launchUrl(url, TabLaunchType.FROM_STARTUP);
+         PartnerBrowserCustomizations.getInstance()
+                 .onCreateInitialTab(
+@@ -3428,6 +3441,61 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                  mUrlBarVisibleSupplier);
      }
  
@@ -105,9 +120,7 @@ index 1df277aa32..20bf85c370 100644
 +            mAnyKaraokeBrowserControlsVisibilityDelegate.set(BrowserControlsState.HIDDEN);
 +        }
 +
-+        if (mControlContainer != null) {
-+            mControlContainer.setVisibility(View.GONE);
-+        }
++        collapseAnyKaraokeControlContainer();
 +
 +        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
 +        WindowInsetsControllerCompat controller =
@@ -115,6 +128,21 @@ index 1df277aa32..20bf85c370 100644
 +        controller.setSystemBarsBehavior(
 +                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
 +        controller.hide(WindowInsetsCompat.Type.systemBars());
++    }
++
++    private void collapseAnyKaraokeControlContainer() {
++        getBrowserControlsManager().setTopControlsHeight(0, 0);
++
++        if (mControlContainer == null) return;
++
++        ViewGroup.LayoutParams layoutParams = mControlContainer.getLayoutParams();
++        if (layoutParams != null && layoutParams.height != 0) {
++            layoutParams.height = 0;
++            mControlContainer.setLayoutParams(layoutParams);
++        }
++        if (mControlContainer.getVisibility() != View.GONE) {
++            mControlContainer.setVisibility(View.GONE);
++        }
 +    }
 +
 +    private void dismissAnyKaraokeBottomSheet() {
@@ -138,11 +166,15 @@ index 1df277aa32..20bf85c370 100644
      @Override
      protected OneshotSupplier<SystemBarColorHelper> createSystemBarColorHelperSupplier() {
          if (EdgeToEdgeUtils.isEdgeToEdgeEverywhereEnabled()) {
-@@ -3473,9 +3554,11 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+@@ -3473,9 +3541,15 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
          mContentContainer = findViewById(android.R.id.content);
          mControlContainer = findViewById(R.id.control_container);
          if (mControlContainer != null) {
-+            mControlContainer.setVisibility(View.GONE);
++            collapseAnyKaraokeControlContainer();
++            getWindow()
++                    .getDecorView()
++                    .getViewTreeObserver()
++                    .addOnGlobalLayoutListener(this::collapseAnyKaraokeControlContainer);
              mControlContainer.setXrSpaceModeObservableSupplierMaybe(
                      getXrSpaceModeObservableSupplier());
          }
@@ -150,6 +182,137 @@ index 1df277aa32..20bf85c370 100644
  
          Supplier<Boolean> dialogVisibilitySupplier =
                  () -> {
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/compositor/overlays/strip/StripLayoutHelperManager.java b/chrome/android/java/src/org/chromium/chrome/browser/compositor/overlays/strip/StripLayoutHelperManager.java
+index ec5e0fc116..2f58948b39 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/compositor/overlays/strip/StripLayoutHelperManager.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/compositor/overlays/strip/StripLayoutHelperManager.java
+@@ -951,9 +951,9 @@ public class StripLayoutHelperManager
+ 
+     @Override
+     public boolean isSceneOverlayTreeShowing() {
+-        // TODO(mdjones): This matches existing behavior but can be improved to return false if
+-        // the browser controls offset is equal to the browser controls height.
+-        return (getStripVisibilityStateSupplier().get() & StripVisibilityState.OBSCURED) == 0;
++        // AnyKaraoke never exposes Chromium's tab UI. Keep the tablet compositor initialized,
++        // but do not attach its independently rendered tab-strip scene layer.
++        return false;
+     }
+ 
+     @Override
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedRootUiCoordinator.java b/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedRootUiCoordinator.java
+index 651b701a49..9966715719 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedRootUiCoordinator.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedRootUiCoordinator.java
+@@ -54,7 +54,6 @@ import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
+ import org.chromium.base.supplier.SettableNonNullObservableSupplier;
+ import org.chromium.base.supplier.SupplierUtils;
+ import org.chromium.base.version_info.VersionInfo;
+-import org.chromium.build.BuildConfig;
+ import org.chromium.build.annotations.EnsuresNonNull;
+ import org.chromium.build.annotations.NullMarked;
+ import org.chromium.build.annotations.Nullable;
+@@ -65,7 +64,6 @@ import org.chromium.chrome.browser.ChromeActivitySessionTracker;
+ import org.chromium.chrome.browser.ChromeInactivityTracker;
+ import org.chromium.chrome.browser.ChromeInactivityTracker.InactivityObserver;
+ import org.chromium.chrome.browser.SwipeRefreshHandler;
+-import org.chromium.chrome.browser.accessibility.PageZoomIphController;
+ import org.chromium.chrome.browser.actor.ui.ActorOverlayCoordinator;
+ import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
+ import org.chromium.chrome.browser.back_press.BackPressManager;
+@@ -154,8 +152,6 @@ import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
+ import org.chromium.chrome.browser.multiwindow.TabbedCrashRecoveryDelegate;
+ import org.chromium.chrome.browser.night_mode.WebContentsDarkModeMessageController;
+ import org.chromium.chrome.browser.notifications.permissions.NotificationPermissionController;
+-import org.chromium.chrome.browser.notifications.permissions.NotificationPermissionController.RationaleDelegate;
+-import org.chromium.chrome.browser.notifications.permissions.NotificationPermissionRationaleDialogController;
+ import org.chromium.chrome.browser.notifications.tips.TipsOptInCoordinator;
+ import org.chromium.chrome.browser.notifications.tips.TipsUtils;
+ import org.chromium.chrome.browser.ntp.NewTabPageLocationPolicyManager;
+@@ -275,7 +271,6 @@ import org.chromium.chrome.browser.user_education.UserEducationUtils;
+ import org.chromium.chrome.browser.user_education.UserEducationUtils.OptionalPromoType;
+ import org.chromium.chrome.browser.webapps.PwaRestorePromoUtils;
+ import org.chromium.components.bookmarks.BookmarkBarVisibilityState;
+-import org.chromium.components.browser_ui.accessibility.PageZoomUtils;
+ import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
+ import org.chromium.components.browser_ui.widget.CoordinatorLayoutForPointer;
+ import org.chromium.components.browser_ui.widget.MenuOrKeyboardActionController;
+@@ -1806,21 +1801,8 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
+                     mMessageDispatcher);
+         }
+ 
+-        if (!didTriggerPromo && PageZoomUtils.shouldShowZoomMenuItem()) {
+-            // Page Zoom IPH should only show if the menu item is visible, and not on NTP or CCT.
+-            if (!BuildConfig.IS_FOR_TEST
+-                    && tab != null
+-                    && tab.getWebContents() != null
+-                    && !tab.isNativePage()) {
+-                PageZoomIphController pageZoomIphController =
+-                        new PageZoomIphController(
+-                                mActivity,
+-                                profile,
+-                                mAppMenuCoordinator.getAppMenuHandler(),
+-                                menuButtonView);
+-                pageZoomIphController.showColdStartIph();
+-            }
+-        }
++        // AnyKaraoke does not expose Chromium's app menu or zoom command. Do not create the
++        // Page Zoom in-product-help bubble against the hidden menu button.
+     }
+ 
+     // TODO(crbug.com/515566274): Move foreground promos coordination logic to its own class to
+@@ -2774,7 +2756,8 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
+ 
+     @Override
+     protected boolean shouldSuppressTabStripAtStart() {
+-        return VerticalTabUtils.isVerticalTabsEnabled(mActivity);
++        // AnyKaraoke is a single-page TV app and never exposes Chromium tab controls.
++        return true;
+     }
+ 
+     @Override
+@@ -2850,16 +2833,8 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
+             return true;
+         }
+ 
+-        final Supplier<RationaleDelegate> rationaleUIDelegateSupplier =
+-                () ->
+-                        new NotificationPermissionRationaleDialogController(
+-                                mActivity, mModalDialogManagerSupplier.get());
+-        mNotificationPermissionController =
+-                new NotificationPermissionController(mWindowAndroid, rationaleUIDelegateSupplier);
+-        NotificationPermissionController.attach(mWindowAndroid, mNotificationPermissionController);
+-        if (mNotificationPermissionController.requestPermissionIfNeeded(/* contextual= */ false)) {
+-            return true;
+-        }
++        // AnyKaraoke does not use browser notifications. Do not show Chromium's first-run
++        // notification rationale or request POST_NOTIFICATIONS in the dedicated TV app.
+ 
+         assert mAdvancedProtectionCoordinator != null;
+         if (mAdvancedProtectionCoordinator.showMessageOnStartupIfNeeded()) {
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/toolbar/ToolbarManager.java b/chrome/android/java/src/org/chromium/chrome/browser/toolbar/ToolbarManager.java
+index 090a6902e5..f6e6b1216d 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/toolbar/ToolbarManager.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/toolbar/ToolbarManager.java
+@@ -361,7 +361,9 @@ public class ToolbarManager
+     private SettableMonotonicObservableSupplier<BottomControlsCoordinator>
+             mBottomAppBarCoordinatorSupplier = ObservableSuppliers.createMonotonic();
+     private final SettableNonNullObservableSupplier<Boolean> mSuppressToolbarSceneLayerSupplier =
+-            ObservableSuppliers.createNonNull(false);
++            // The dedicated AnyKaraoke app never displays Chromium's toolbar. Suppress its
++            // separately composited cached scene as well as the Android toolbar views.
++            ObservableSuppliers.createNonNull(true);
+     private final SettableMonotonicObservableSupplier<Long> mCaptureResourceIdSupplier =
+             ObservableSuppliers.createMonotonic();
+     private @MonotonicNonNull TabModelSelector mTabModelSelector;
+@@ -3925,7 +3927,7 @@ public class ToolbarManager
+     }
+ 
+     private void updateToolbarSceneLayerSuppression() {
+-        mSuppressToolbarSceneLayerSupplier.set(mIsXrFsm || mIsVerticalTabsHiddenDueToNarrow);
++        mSuppressToolbarSceneLayerSupplier.set(true);
+     }
+ 
+     private void onToolbarRightMarginChanged(int rightMargin) {
 diff --git a/chrome/app/chrome_main_delegate.cc b/chrome/app/chrome_main_delegate.cc
 index b8eeec779c..b647c7e842 100644
 --- a/chrome/app/chrome_main_delegate.cc

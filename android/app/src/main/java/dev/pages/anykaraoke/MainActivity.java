@@ -13,6 +13,7 @@ import android.os.Bundle;
 import android.os.Message;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.KeyEvent;
 import android.webkit.WebChromeClient;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
@@ -33,6 +34,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        CaptureService.restoreStaleOriginalMute(this);
         hideStatusBar();
         projectionManager = getSystemService(MediaProjectionManager.class);
         buildUi();
@@ -123,9 +125,7 @@ public final class MainActivity extends Activity {
                 .putExtra(CaptureService.EXTRA_SEMITONES, semitones);
         startForegroundService(service);
         capturing = true;
-        // The processed audio uses a separate stream so the original media
-        // stream can remain muted. Route the hardware volume keys to it.
-        setVolumeControlStream(AudioManager.STREAM_ALARM);
+        setVolumeControlStream(AudioManager.USE_DEFAULT_STREAM_TYPE);
     }
 
     private void applyStoredPitch() {
@@ -134,6 +134,21 @@ public final class MainActivity extends Activity {
                     .setAction(CaptureService.ACTION_SET_PITCH)
                     .putExtra(CaptureService.EXTRA_SEMITONES, semitones));
         }
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        int keyCode = event.getKeyCode();
+        if (capturing && event.getAction() == KeyEvent.ACTION_DOWN
+                && (keyCode == KeyEvent.KEYCODE_VOLUME_UP
+                || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)) {
+            startService(new Intent(this, CaptureService.class)
+                    .setAction(CaptureService.ACTION_ADJUST_VOLUME)
+                    .putExtra(CaptureService.EXTRA_VOLUME_DIRECTION,
+                            keyCode == KeyEvent.KEYCODE_VOLUME_UP ? 1 : -1));
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
     }
 
     private final class PitchControlBridge {

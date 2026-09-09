@@ -7,6 +7,8 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
@@ -15,25 +17,36 @@ import android.media.AudioRecord;
 import android.media.AudioTrack;
 import android.media.AudioManager;
 import android.media.PlaybackParams;
+import android.media.VolumeProvider;
 import android.media.projection.MediaProjection;
 import android.media.projection.MediaProjectionManager;
+import android.media.session.MediaSession;
+import android.media.session.PlaybackState;
 import android.os.IBinder;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Process;
 import android.util.Log;
 
 public final class CaptureService extends Service {
     public static final String ACTION_START = "dev.pages.anykaraoke.START";
     public static final String ACTION_STOP = "dev.pages.anykaraoke.STOP";
     public static final String ACTION_SET_PITCH = "dev.pages.anykaraoke.SET_PITCH";
+    public static final String ACTION_ADJUST_VOLUME = "dev.pages.anykaraoke.ADJUST_VOLUME";
     public static final String EXTRA_RESULT_CODE = "resultCode";
     public static final String EXTRA_RESULT_DATA = "resultData";
     public static final String EXTRA_SEMITONES = "semitones";
+    public static final String EXTRA_VOLUME_DIRECTION = "volumeDirection";
 
     private static final String TAG = "AnyKaraokeCapture";
     private static final String CHANNEL_ID = "pitch_capture";
     private static final int NOTIFICATION_ID = 41;
     private static final int SAMPLE_RATE = 48000;
+    private static final String STATE_PREFS = "capture_audio_state";
+    private static final String KEY_MUTED_BY_APP = "music_muted_by_app";
+    private static final String KEY_PROCESSED_VOLUME = "processed_volume";
+    private static final int VOLUME_STEPS = 15;
+    private static final int DEFAULT_PROCESSED_VOLUME = 8;
 
     private volatile boolean running;
     private volatile int semitones;
@@ -43,9 +56,24 @@ public final class CaptureService extends Service {
     private AudioManager audioManager;
     private boolean musicWasMuted;
     private boolean mutedOriginal;
-    private int originalAlarmVolume;
-    private boolean adjustedAlarmVolume;
+    private int originalProcessedVolume;
+    private boolean adjustedProcessedVolume;
+    private boolean playbackParamsApplied;
     private Thread audioThread;
+    private MediaSession mediaSession;
+    private VolumeProvider volumeProvider;
+    private int processedVolumeLevel;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final Runnable keepOriginalMuted = new Runnable() {
+        @Override
+        public void run() {
+            if (!running || audioManager == null) return;
+            if (!audioManager.isStreamMute(AudioManager.STREAM_MUSIC)) {
+                audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0);
+            }
+            mainHandler.postDelayed(this, 200);
+        }
+    };
     private final MediaProjection.Callback projectionCallback = new MediaProjection.Callback() {
         @Override
         public void onStop() {
@@ -75,6 +103,11 @@ public final class CaptureService extends Service {
                 applyPitch();
                 updateNotification();
                 break;
+            case ACTION_ADJUST_VOLUME:
+                int direction = intent.getIntExtra(EXTRA_VOLUME_DIRECTION, 0);
+                if (direction > 0) setProcessedVolume(processedVolumeLevel + 1);
+                else if (direction < 0) setProcessedVolume(processedVolumeLevel - 1);
+                break;
             case ACTION_STOP:
                 stopCapture();
                 stopSelf();
@@ -97,7 +130,7 @@ public final class CaptureService extends Service {
 
         AudioPlaybackCaptureConfiguration captureConfig =
                 new AudioPlaybackCaptureConfiguration.Builder(projection)
-                        .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
+                        .addMatchingUid(Process.myUid())
                         .build();
         AudioFormat format = new AudioFormat.Builder()
                 .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
@@ -119,10 +152,7 @@ public final class CaptureService extends Service {
                 .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
                 .build();
         AudioAttributes outputAttributes = new AudioAttributes.Builder()
-                // USAGE_MEDIA is muted below to suppress the original WebView sound.
-                // Route the processed copy through a different volume group and keep
-                // it outside the playback-capture filter to avoid feedback.
-                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
                 .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                 .setAllowedCapturePolicy(AudioAttributes.ALLOW_CAPTURE_BY_NONE)
                 .build();
@@ -133,11 +163,14 @@ public final class CaptureService extends Service {
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .build();
         matchProcessedVolumeToMedia();
+        startVolumeSession();
         applyPitch();
 
         running = true;
         recorder.startRecording();
         suppressOriginalAudio();
+        mainHandler.removeCallbacks(keepOriginalMuted);
+        mainHandler.post(keepOriginalMuted);
         output.play();
         audioThread = new Thread(() -> copyAudio(bufferSize), "AnyKaraokeAudioPipe");
         audioThread.setPriority(Thread.MAX_PRIORITY);
@@ -149,13 +182,19 @@ public final class CaptureService extends Service {
         byte[] buffer = new byte[bufferSize];
         while (running) {
             int read = recorder.read(buffer, 0, buffer.length, AudioRecord.READ_BLOCKING);
-            if (read > 0) output.write(buffer, 0, read, AudioTrack.WRITE_BLOCKING);
+            if (read > 0 && output != null) output.write(buffer, 0, read, AudioTrack.WRITE_BLOCKING);
             else if (read < 0) Log.w(TAG, "AudioRecord read error: " + read);
         }
     }
 
     private synchronized void applyPitch() {
         if (output == null || output.getState() != AudioTrack.STATE_INITIALIZED) return;
+        // Keep the newly created track on Android's normal PCM path at the
+        // original key. Some Samsung DeX audio stacks repeatedly disconnect a
+        // WebView AAudio track when PlaybackParams is attached during capture,
+        // even when both values are 1.0. PlaybackParams is only needed after an
+        // actual pitch change has been requested.
+        if (semitones == 0 && !playbackParamsApplied) return;
         float pitch = (float) Math.pow(2.0, semitones / 12.0);
         try {
             output.setPlaybackParams(new PlaybackParams()
@@ -163,6 +202,7 @@ public final class CaptureService extends Service {
                     .setSpeed(1.0f)
                     .setPitch(pitch)
                     .setAudioFallbackMode(PlaybackParams.AUDIO_FALLBACK_MODE_FAIL));
+            playbackParamsApplied = true;
         } catch (IllegalArgumentException error) {
             Log.e(TAG, "Device rejected pitch " + pitch, error);
         }
@@ -172,46 +212,117 @@ public final class CaptureService extends Service {
         if (audioManager == null || mutedOriginal) return;
         musicWasMuted = audioManager.isStreamMute(AudioManager.STREAM_MUSIC);
         if (!musicWasMuted) {
+            getSharedPreferences(STATE_PREFS, MODE_PRIVATE)
+                    .edit().putBoolean(KEY_MUTED_BY_APP, true).apply();
             audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0);
         }
         mutedOriginal = true;
     }
 
     private void matchProcessedVolumeToMedia() {
-        if (audioManager == null || adjustedAlarmVolume) return;
+        if (audioManager == null || adjustedProcessedVolume) return;
         int mediaVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC);
         int mediaMax = Math.max(1, audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
-        int alarmMax = Math.max(1, audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM));
-        originalAlarmVolume = audioManager.getStreamVolume(AudioManager.STREAM_ALARM);
-        int matchingAlarmVolume = Math.round((mediaVolume / (float) mediaMax) * alarmMax);
+        int processedMax = Math.max(1, audioManager.getStreamMaxVolume(AudioManager.STREAM_ACCESSIBILITY));
+        originalProcessedVolume = audioManager.getStreamVolume(AudioManager.STREAM_ACCESSIBILITY);
+        SharedPreferences state = getSharedPreferences(STATE_PREFS, MODE_PRIVATE);
+        int savedVolume = state.getInt(KEY_PROCESSED_VOLUME, DEFAULT_PROCESSED_VOLUME);
+        // Samsung reports STREAM_MUSIC as zero while it is muted, even though its
+        // last audible volume is still nonzero. This can remain after a process is
+        // killed or an APK is replaced. Never turn that stale mute into a silent
+        // processed track; use the last processed level instead.
+        processedVolumeLevel = mediaVolume > 0
+                ? Math.round((mediaVolume / (float) mediaMax) * VOLUME_STEPS)
+                : savedVolume;
         try {
-            audioManager.setStreamVolume(AudioManager.STREAM_ALARM, matchingAlarmVolume, 0);
-            adjustedAlarmVolume = true;
+            audioManager.setStreamVolume(
+                    AudioManager.STREAM_ACCESSIBILITY, processedMax, 0);
+            adjustedProcessedVolume = true;
         } catch (SecurityException error) {
-            Log.w(TAG, "Could not match processed volume to media volume", error);
+            Log.w(TAG, "Could not set fixed processed volume", error);
         }
     }
 
-    private void restoreAlarmVolume() {
-        if (audioManager == null || !adjustedAlarmVolume) return;
-        try {
-            audioManager.setStreamVolume(AudioManager.STREAM_ALARM, originalAlarmVolume, 0);
-        } catch (SecurityException error) {
-            Log.w(TAG, "Could not restore alarm volume", error);
+    private void startVolumeSession() {
+        mediaSession = new MediaSession(this, "AnyKaraokePitchVolume");
+        volumeProvider = new VolumeProvider(
+                VolumeProvider.VOLUME_CONTROL_ABSOLUTE, VOLUME_STEPS, processedVolumeLevel) {
+            @Override
+            public void onAdjustVolume(int direction) {
+                if (direction == AudioManager.ADJUST_RAISE) setProcessedVolume(processedVolumeLevel + 1);
+                else if (direction == AudioManager.ADJUST_LOWER) setProcessedVolume(processedVolumeLevel - 1);
+                else if (direction == AudioManager.ADJUST_MUTE) setProcessedVolume(0);
+                else if (direction == AudioManager.ADJUST_TOGGLE_MUTE) {
+                    setProcessedVolume(processedVolumeLevel == 0 ? 8 : 0);
+                }
+            }
+
+            @Override
+            public void onSetVolumeTo(int volume) {
+                setProcessedVolume(volume);
+            }
+        };
+        mediaSession.setPlaybackToRemote(volumeProvider);
+        mediaSession.setPlaybackState(new PlaybackState.Builder()
+                .setState(PlaybackState.STATE_PLAYING, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1f)
+                .build());
+        mediaSession.setActive(true);
+        setProcessedVolume(processedVolumeLevel);
+    }
+
+    private synchronized void setProcessedVolume(int level) {
+        processedVolumeLevel = Math.max(0, Math.min(VOLUME_STEPS, level));
+        getSharedPreferences(STATE_PREFS, MODE_PRIVATE)
+                .edit().putInt(KEY_PROCESSED_VOLUME, processedVolumeLevel).apply();
+        if (volumeProvider != null && volumeProvider.getCurrentVolume() != processedVolumeLevel) {
+            volumeProvider.setCurrentVolume(processedVolumeLevel);
         }
-        adjustedAlarmVolume = false;
+        if (output != null) output.setVolume(processedVolumeLevel / (float) VOLUME_STEPS);
+    }
+
+    private void stopVolumeSession() {
+        if (mediaSession == null) return;
+        mediaSession.setActive(false);
+        mediaSession.release();
+        mediaSession = null;
+        volumeProvider = null;
+    }
+
+    private void restoreProcessedVolume() {
+        if (audioManager == null || !adjustedProcessedVolume) return;
+        try {
+            audioManager.setStreamVolume(
+                    AudioManager.STREAM_ACCESSIBILITY, originalProcessedVolume, 0);
+        } catch (SecurityException error) {
+            Log.w(TAG, "Could not restore processed volume", error);
+        }
+        adjustedProcessedVolume = false;
     }
 
     private void restoreOriginalAudio() {
         if (audioManager == null || !mutedOriginal) return;
         if (!musicWasMuted) {
             audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0);
+            getSharedPreferences(STATE_PREFS, MODE_PRIVATE)
+                    .edit().putBoolean(KEY_MUTED_BY_APP, false).apply();
         }
         mutedOriginal = false;
     }
 
+    public static void restoreStaleOriginalMute(Context context) {
+        SharedPreferences state = context.getSharedPreferences(STATE_PREFS, MODE_PRIVATE);
+        if (!state.getBoolean(KEY_MUTED_BY_APP, false)) return;
+        AudioManager manager = context.getSystemService(AudioManager.class);
+        if (manager != null) {
+            manager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0);
+        }
+        state.edit().putBoolean(KEY_MUTED_BY_APP, false).apply();
+    }
+
     private void stopCapture() {
         running = false;
+        mainHandler.removeCallbacks(keepOriginalMuted);
+        stopVolumeSession();
         if (recorder != null) {
             try { recorder.stop(); } catch (IllegalStateException ignored) { }
         }
@@ -223,6 +334,7 @@ public final class CaptureService extends Service {
             try { output.stop(); } catch (IllegalStateException ignored) { }
             output.release();
             output = null;
+            playbackParamsApplied = false;
         }
         if (recorder != null) {
             recorder.release();
@@ -234,7 +346,7 @@ public final class CaptureService extends Service {
             projection = null;
         }
         restoreOriginalAudio();
-        restoreAlarmVolume();
+        restoreProcessedVolume();
         stopForeground(STOP_FOREGROUND_REMOVE);
     }
 

@@ -25,6 +25,7 @@ AnyKaraoke는 TV나 큰 화면에서 사용하는 노래방 메인 화면과, �
 - 생성한 방을 dweet EventSource로 즉시 구독한다.
 - 사용자에게 `/remote?room=${encodeURIComponent(room)}` 형식의 리모컨 URL과 그 URL의 QR 코드를 제공한다.
 - 메인 연결 화면의 QR 코드는 모바일에서는 공간을 침범하지 않는 크기를 유지하되, 노트북 이상의 화면에서는 주변 여백에 맞춰 읽기 쉬운 크기로 확대한다.
+- 메인 페이지는 검색엔진과 카카오톡, Facebook, X 등 링크 미리보기에 적합한 title, description, canonical, Open Graph, Twitter Card, 구조화 데이터와 1200×630 공유 이미지를 제공한다. `robots.txt`와 `sitemap.xml`에는 공개 메인 URL을 기준으로 기록한다.
 - 새로고침 시 방을 유지할지 새 방을 만들지는 아래 미결정 사항이 확정되기 전까지, 현재 메인 URL에 `room`이 있으면 재사용하고 없으면 생성한 뒤 `history.replaceState`로 `?room=...`을 기록하는 방향을 기본안으로 삼는다.
 
 구독 형식:
@@ -47,6 +48,7 @@ es.onmessage = event => {
 - 정상적인 방 ID가 있으면 메인과 동일한 방의 dweet EventSource를 구독한다.
 - `room`이 없거나 유효하지 않으면 조작 UI 대신 이해하기 쉬운 오류와 메인 화면으로 돌아가는 방법을 표시한다.
 - 접속 직후 메인에 곡 목록을 요청하고, 메인이 보낸 목록을 받아 화면을 구성한다.
+- 방 제어용 서브 페이지와 음정변환 리시버 페이지는 검색 결과에 노출하지 않도록 `noindex`로 지정한다.
 
 Cloudflare Pages에서 `/remote`와 `/remote/`가 동작하도록 실제 `/remote/index.html`을 둔다.
 
@@ -108,7 +110,7 @@ Cloudflare Pages에서 `/remote`와 `/remote/`가 동작하도록 실제 `/remot
 - 메인이 보낸 곡 배열 중 예약곡(배열 인덱스 1 이후)을 예약 목록에 표시한다. 리모컨에는 현재 곡 카드를 따로 표시하지 않는다.
 - 현재 곡 제어 버튼은 재생, 취소, 일시정지, 마디점프 순서로 배치한다. 마디점프는 현재 위치에서 5초 앞으로 이동하며, 취소 버튼의 표기는 단순히 `취소`로 한다.
 - 메인 표시 제어: 목록 보기, 목록 닫기.
-- 메인 표시 제어 아래에는 `저화질 모드`와 `영상 버퍼링이 발생하는 경우 사용해 주세요` 안내를 표시하고, 원본/1080p/720p/480p/360p/240p 버튼으로 화질 모드 명령을 보낸다. 이는 YouTube 스트림 화질을 보장하는 기능이 아니라 선택한 해상도의 iframe을 CSS로 화면에 확대하는 방식이다. 원본은 기존의 화면 맞춤 크기를 사용한다.
+- 메인 표시 제어 아래에는 `저화질 모드`와 `영상 버퍼링이 발생하는 경우 사용해 주세요` 안내를 표시하고, 원본/1080p/720p/480p/360p/240p 버튼으로 화질 모드 명령을 보낸다. 이는 YouTube 스트림 화질을 보장하는 기능이 아니라 선택한 해상도의 iframe을 CSS로 화면에 확대하는 방식이다. 원본은 기존의 화면 맞춤 크기를 사용한다. 저화질 모드에서도 목록 패널을 열고 닫을 때 iframe을 현재 플레이어 영역 안에 맞춰 함께 축소·확대하며 영상을 잘라내지 않는다.
 - 곡 예약: 사용자가 YouTube URL을 입력하면 video ID를 파싱하고 정규화된 영상 URL, 영상 제목, 우선 예약 여부를 담아 전송한다.
 - 곡 예약 영역은 리모컨 헤더 바로 아래, 조작 버튼보다 먼저 배치한다.
 - 예약 버튼을 표시하기 전에 리모컨 화면 맨 아래의 투명한 검사 전용 YouTube 플레이어에서 영상을 재생하지 않고 cue하여 외부 재생 가능 여부를 검사한다. 검사 플레이어는 사용자의 레이아웃이나 시야에 나타나지 않아야 한다. `CUED` 상태가 확인된 영상만 예약할 수 있다. 오류 101/150은 영상 소유자의 외부 재생 금지, 오류 100은 삭제/비공개 영상으로 안내하고 예약을 막는다.
@@ -282,13 +284,13 @@ Cloudflare Pages에서 `/remote`와 `/remote/`가 동작하도록 실제 `/remot
 
 `/android`에는 Java와 Gradle로 작성한 Android 기본 배포 앱을 둔다. 배포 이름은 `AnyKaraoke_normal.apk`, Android 패키지명은 `dev.pages.anykaraoke`다. 네이티브 ABI별 라이브러리를 포함하지 않으므로 Android 10(API 29) 이상의 ARMv7, ARM64 및 x86 계열에서 공통 APK를 사용한다. Chromium을 내장하지 않고 시스템 WebView를 사용하므로 `experimental`보다 용량이 작다.
 
-WebView로 AnyKaraoke 메인을 열고 Android 10 이상의 `MediaProjection` 및 `AudioPlaybackCapture`로 `USAGE_MEDIA` 오디오를 캡처한 다음, 속도는 유지하면서 피치를 변경해 `AudioTrack`으로 출력한다. 캡처 중에는 원본 미디어 출력을 음소거하고 처리음은 캡처 대상이 아닌 별도 usage로 출력하며, 중지 시 앱이 변경한 음소거 상태를 복구한다. 처리 시작 시 미디어 음량 비율을 처리음에 적용하고, 처리 중에는 기기의 하드웨어 음량 버튼으로 처리음 크기를 0까지 조절할 수 있어야 한다. 종료 시 임시 출력 음량과 버튼 대상을 원래 상태로 복구한다. 상태표시줄과 네이티브 하단 제어 패널은 숨긴다. 앱 실행 직후 TV 리모컨으로 조작 가능한 안내창을 표시하고 확인 후 캡처를 요청하며, 별도의 알림 권한은 요청하지 않는다. 안내에는 기본 앱의 키 변경이 작동하지 않을 때 `experimental` 버전을 사용하라는 문구를 포함한다. Android 14 이상에서는 전체 화면 캡처만 요청한다. 웹은 플랫폼 중립적인 `PitchControl.setPitch()` 인터페이스로 키를 전달하며 새 곡에서는 0으로 초기화한다. 앱이 백그라운드로 이동하면 캡처는 유지한 채 실제 피치만 0으로 바꾸고, 복귀하면 마지막 웹 피치를 다시 적용한다. 앱 종료, 최근 앱 제거 또는 프로세스 종료 시에는 캡처를 중지한다. 빌드 APK와 SHA-256 파일은 `/android/dist`에 제공한다.
+WebView로 AnyKaraoke 메인을 열고 Android 10 이상의 `MediaProjection` 및 `AudioPlaybackCapture`로 앱 UID의 오디오를 캡처한 다음, 속도는 유지하면서 피치를 변경해 `AudioTrack`으로 출력한다. 캡처 중에는 원본 미디어 출력을 음소거하고 처리음은 재캡처되지 않는 `USAGE_ASSISTANCE_ACCESSIBILITY`로 출력한다. 이 경로는 Samsung 실기기에서 폰 자체 재생, HDMI 화면 공유, DeX 모두 정상 출력되는 것이 확인되었고 Bluetooth A2DP 연결 시 접근성 처리음도 Bluetooth 장치로 라우팅되는 것을 확인했다. 처리음은 캡처 시작 직전 미디어 음량 비율로 시작하되 미디어 스트림이 이미 음소거되어 0으로 읽히면 저장된 마지막 처리음 음량을 사용한다. 활성 `MediaSession`은 처리음의 현재 음량을 시스템에 표시하고, 앱이 활성화된 동안 Activity가 하드웨어 음량 키를 직접 받아 처리용 `AudioTrack` gain을 0부터 조절한다. 이는 Samsung DeX가 원격 `VolumeProvider` 값을 화면에서는 변경하면서 앱 콜백을 호출하지 않는 동작을 피하기 위한 것이다. DeX가 시스템 차원에서 원본 미디어 음소거를 풀더라도 서비스가 다시 적용해 중복 재생을 막는다. 정상 중지 시 앱이 변경한 접근성 음량과 원본 음소거 상태를 복구하며, 비정상 종료로 앱의 음소거가 남은 경우 다음 실행에서 복구한다. 상태표시줄과 네이티브 하단 제어 패널은 숨긴다. 앱 실행 직후 TV 리모컨으로 조작 가능한 안내창을 표시하고 확인 후 캡처를 요청하며, 별도의 알림 권한은 요청하지 않는다. 안내에는 기본 앱의 키 변경이 작동하지 않을 때 `experimental` 버전을 사용하라는 문구를 포함한다. Android 14 이상에서는 전체 화면 캡처만 요청한다. 웹은 플랫폼 중립적인 `PitchControl.setPitch()` 인터페이스로 키를 전달하며 새 곡에서는 0으로 초기화한다. 앱이 백그라운드로 이동하면 캡처는 유지한 채 실제 피치만 0으로 바꾸고, 복귀하면 마지막 웹 피치를 다시 적용한다. 앱 종료, 최근 앱 제거 또는 프로세스 종료 시에는 캡처를 중지한다. 빌드 APK와 SHA-256 파일은 `/android/dist`에 제공한다.
 
 Android 네이티브 캡처 안내, 권한 오류, 브라우저 오류와 피치 처리 알림도 시스템 언어에 따라 한국어, 영어, 일본어, 중국어, 스페인어, 포르투갈어, 인도네시아어, 프랑스어를 사용하고 그 밖의 언어는 영어로 표시한다.
 
 ## 12. Chromium 기반 Android 대체 배포 앱 (`experimental`)
 
-`/android-browser`는 `/android`의 `normal` 배포판에서 기기 제조사 정책 등으로 오디오 캡처나 키 변경이 제대로 작동하지 않을 때 사용하는 대체 배포판이다. 배포 이름은 `AnyKaraoke_experimental-armv7.apk`, Android 패키지명은 `dev.pages.anykaraoke.experimental`이다. normal의 `dev.pages.anykaraoke`와 구분되므로 두 앱을 한 기기에 함께 설치할 수 있다. Chromium을 직접 포크하여 용량이 크고 현재 실기기에서 확인한 ARMv7 빌드를 제공한다. 기본 배포판으로 소개하지 않는다.
+`/android-browser`는 `/android`의 `normal` 배포판에서 기기 제조사 정책 등으로 오디오 캡처나 키 변경이 제대로 작동하지 않을 때 사용하는 대체 배포판이다. 배포 이름은 ARMv7용 `AnyKaraoke_experimental-armv7.apk`와 ARMv8 64비트(`arm64-v8a`)용 `AnyKaraoke_experimental-arm64.apk`, Android 패키지명은 `dev.pages.anykaraoke.experimental`이다. normal의 `dev.pages.anykaraoke`와 구분되므로 두 앱을 한 기기에 함께 설치할 수 있다. Chromium을 직접 포크하므로 용량이 크며 ARMv7과 ARM64를 별도 APK로 빌드한다. 기본 배포판으로 소개하지 않는다.
 
 - Chromium을 직접 포크하여 `https://AnyKaraoke.pages.dev/`를 여는 전용 Android 브라우저 APK를 만든다.
 - Chromium 전체 checkout은 저장소 밖 Linux 파일시스템에 둔다. 저장소에는 revision, GN args, 패치, 내장 extension, 브랜딩, fetch/sync/patch/build 도구, 테스트 문서와 라이선스 고지를 관리한다.
@@ -300,10 +302,14 @@ Android 네이티브 캡처 안내, 권한 오류, 브라우저 오류와 피치
 - 실기기 성공 조건은 Chromecast with Google TV(Sabrina, Android 14/API 34)에서 10분 이상 연속 재생, 원음 중복·끊김·반복·빠른 재생 없음, 원키와 변경 키 모두 안정적 출력, 시스템 볼륨 0부터 정상 조절이다. 페이지 전환, 새 곡, 백그라운드/복귀, 종료 및 캡처 중지 시 리소스 정리와 탭 상태 복원을 확인한다.
 - 오디오 PoC가 성공한 뒤 주소창·북마크·다운로드·기록·복잡한 탭 UI를 숨기고 TV 전체화면, D-pad·확인·뒤로 조작을 정리한다. 시작 안내와 확인도 TV 리모컨으로 조작할 수 있어야 한다.
 - 앱 시작 시 이전 세션의 일반·시크릿 탭을 복원하지 않고 항상 `https://anykaraoke.pages.dev/`를 쿼리 파라미터 없이 하나의 일반 탭으로 연다. 따라서 앱을 종료한 뒤 다시 실행하면 새 방을 생성한다.
-- 전용 브라우저에서는 Chromium 주소·탭 컨트롤과 Android 상태·내비게이션 바를 숨기고, 창 포커스가 돌아오면 immersive 시스템 바 상태를 다시 적용한다. 새 탭 맞춤설정 안내 등 Chromium 자체 하단 시트가 앱 시작 후 웹 화면을 가리지 않도록 시작 직후 지연 점검으로 남은 시트를 닫는다.
+- 콜드 스타트에서 Chromium 새 탭을 잠시 만든 뒤 전환하지 말고 최초 탭 생성 단계부터 AnyKaraoke URL을 사용한다. native 초기화 후 같은 URL을 다시 로드해 방을 두 번 생성하지 않는다.
+- 전용 브라우저에서는 Chromium 주소·탭 컨트롤과 Android 상태·내비게이션 바를 숨기고, 창 포커스가 돌아오면 immersive 시스템 바 상태를 다시 적용한다. 태블릿 compositor 초기화는 유지하되 별도로 합성되는 탭 스트립 scene overlay는 표시하지 않는다. Chromium이 늦게 툴바를 다시 표시하더라도 컨트롤 컨테이너와 브라우저 합성기의 상단 컨트롤 높이를 모두 0으로 유지하고 최상위 레이아웃 변경 때 다시 숨긴다. Android View 툴바를 숨긴 뒤 남는 `TopToolbarSceneLayer`의 캐시된 옴니박스 합성 화면도 억제한다. 앱 메뉴를 제공하지 않으므로 숨겨진 메뉴 버튼에 고정되는 Page Zoom IPH를 생성하지 않는다. 새 탭 맞춤설정 안내 등 Chromium 자체 하단 시트가 앱 시작 후 웹 화면을 가리지 않도록 시작 직후 지연 점검으로 남은 시트를 닫는다.
+- experimental ARMv7·ARM64 앱은 normal 앱의 밀도별 런처 PNG를 그대로 사용해 홈 화면 아이콘 모양을 통일한다.
+- 전용 앱은 브라우저 알림을 사용하지 않으므로 최초 실행 시 Chromium의 알림 권한 사전 안내와 `POST_NOTIFICATIONS` 요청을 표시하지 않는다. 이는 하단 시트 제거와 별도로 필수 프롬프트 생성 단계에서 차단한다.
 - 리모컨에서 첫 곡을 예약했을 때 추가 현장 클릭 없이 즉시 재생하도록 전용 브라우저에서 사용자 동작 없는 자동재생을 허용한다. 시작 중 임시 새 탭 페이지가 Chromium 맞춤설정 안내나 하단 도구막을 열지 않게 한다.
 - Sabrina에서 확인된 GPU 정지를 막기 위해 `disable-skia-graphite`와 `disable-accelerated-video-decode`를 앱 시작 시 내부적으로 적용한다. 배포 APK가 `/data/local/tmp/chrome-command-line` 같은 외부 개발 설정에 의존하지 않게 한다.
 - 최종 배포 GN 설정은 `debuggable_apks = false`로 두어 Android의 느린 `CheckJNI`가 활성화되지 않게 한다. 원격 디버깅은 별도의 개발 빌드에서만 허용한다.
+- 14GiB 메모리 환경에서는 Android Lint와 ErrorProne이 병렬도 1에서도 동시에 수 GB를 사용해 OOM을 일으키므로 experimental 배포 GN 설정에 `android_static_analysis = "off"`를 사용한다. APK 컴파일과 R8 최종 DEX·리소스 축소는 유지한다.
 - 임의 URL 탐색은 기본적으로 제한하고 외부 링크는 시스템 브라우저로 전달한다. 원격 디버깅은 개발 빌드에만 허용한다. 보안 업데이트를 위해 패치 범위를 최소화한다.
 - APK 빌드 성공과 실기기 오디오 성공을 별도로 기록한다. 미검증 지원을 성공으로 보고하지 않는다. 대규모 다운로드나 장시간 빌드 전에 용량과 작업 범위를 알린다.
 - 무선 ADB 주소와 포트는 변경될 수 있으므로 사용자에게 현재 값을 확인한다. 페어링 코드는 저장소에 저장하지 않는다.

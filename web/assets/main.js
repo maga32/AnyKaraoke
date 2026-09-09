@@ -170,7 +170,7 @@ function updatePlayerSizing() {
     return;
   }
   const [width, height] = size;
-  const scale = Math.max(elements.playerShell.clientWidth / width, elements.playerShell.clientHeight / height);
+  const scale = Math.min(elements.playerShell.clientWidth / width, elements.playerShell.clientHeight / height);
   elements.playerShell.style.setProperty("--quality-width", `${width}px`);
   elements.playerShell.style.setProperty("--quality-height", `${height}px`);
   elements.playerShell.style.setProperty("--quality-scale", String(scale));

@@ -18,12 +18,18 @@ Record build success separately from runtime audio success.
 - [ ] No gaps, repeats, speed-up, accumulated latency, or duplicate audio occur.
 - [ ] TV remote volume works down to zero.
 - [x] Back/launch creates a fresh room and reconnects capture to the new page document.
+- [ ] ARMv7·ARM64에서 normal 앱과 동일한 런처 아이콘이 표시된다.
+- [ ] 앱 데이터를 지운 최초 실행에서도 Chromium 알림 권한 안내창과 Android 알림 권한 요청이 표시되지 않는다.
+- [ ] 앱 데이터를 지운 최초 세로 실행에서도 Chromium 주소·탭 컨트롤이 다시 나타나지 않는다.
+- [ ] 최초 일반 페이지 로드에서 Page Zoom 안내 말풍선이 나타나지 않고, 숨겨진 툴바의 회색 옴니박스 합성 화면도 남지 않는다.
+- [ ] 최초 설치와 완전 종료 후 콜드 스타트에서 Google 새 탭 화면이 한 프레임도 나타나지 않고 AnyKaraoke가 한 번만 로드된다.
 - [ ] Song change, background/restore, and capture shutdown clean up correctly over a long run.
 
 ## Baseline observations
 
 - Build APK: `out/AnyKaraokeArm/apks/ChromePublic.apk`
 - Distribution APK: `android-browser/dist/AnyKaraoke_experimental-armv7.apk`
+- ARM64 distribution APK: `android-browser/dist/AnyKaraoke_experimental-arm64.apk`
 - Extension-core APK SHA-256:
   `de34a2d430078b7a3b4646f9d753514d17a40e2c072b6cacaeb6d6c2b77b0c49`
 - Target: Chromecast with Google TV (`sabrina`), Android 14 / API 34

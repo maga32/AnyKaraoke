@@ -1,0 +1,12 @@
+target_os = "android"
+target_cpu = "arm64"
+is_desktop_android = true
+is_debug = false
+debuggable_apks = false
+is_component_build = false
+symbol_level = 0
+blink_symbol_level = 0
+v8_symbol_level = 0
+use_remoteexec = false
+use_siso = true
+android_static_analysis = "off"
