@@ -156,6 +156,7 @@ function updateTopMarquees() {
 }
 
 function setListOpen(open) {
+  if (open) drawQr(elements.panelQr);
   listOpen = open;
   elements.stage.classList.toggle("list-open", open);
   elements.queuePanel.setAttribute("aria-hidden", String(!open));
