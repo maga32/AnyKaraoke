@@ -140,6 +140,20 @@ for (const [language, values] of Object.entries(qualityTranslations)) {
   qualityKeys.forEach((key, index) => { messages[language][key] = values[index]; });
 }
 
+const personalSearchApiLabels = {
+  ko: "개인용 검색 API키 사용",
+  en: "Use a personal search API key",
+  ja: "個人用の検索 API キーを使う",
+  zh: "使用个人搜索 API 密钥",
+  es: "Usar una clave de API de búsqueda personal",
+  pt: "Usar uma chave pessoal da API de pesquisa",
+  id: "Gunakan kunci API pencarian pribadi",
+  fr: "Utiliser une clé API de recherche personnelle"
+};
+for (const [language, label] of Object.entries(personalSearchApiLabels)) {
+  messages[language].usePersonalSearchApi = label;
+}
+
 const requested = [...(navigator.languages || []), navigator.language || "en"];
 export const locale = requested.map(value => value.toLowerCase().split("-")[0]).find(value => messages[value]) || "en";
 document.documentElement.lang = locale;

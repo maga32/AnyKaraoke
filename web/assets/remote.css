@@ -16,7 +16,8 @@ button { color:inherit; -webkit-tap-highlight-color:transparent; }
 .control-section,.queue-section { margin-top:28px; }
 .section-title { display:flex; align-items:center; justify-content:space-between; margin:0 3px 11px; }
 .section-title h2 { margin:0; font-size:14px; }
-.section-title span { color:#6f6974; font-size:9px; font-weight:700; letter-spacing:.16em; }
+.section-title a { text-decoration:none; text-align:right; }
+.section-title span,.section-title a { color:#6f6974; font-size:9px; font-weight:700; letter-spacing:.16em; }
 .button-grid { display:grid; gap:9px; }
 .playback-grid { grid-template-columns:repeat(2,1fr); }
 .key-grid { grid-template-columns:repeat(3,1fr); }

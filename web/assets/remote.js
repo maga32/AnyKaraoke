@@ -47,11 +47,13 @@ function getYouTubeSearchApiKey() {
   }
 }
 
+const personalApiUrl = new URL("/api/", location.origin);
+personalApiUrl.searchParams.set("return", location.href);
+document.querySelector("#personal-api-link").href = personalApiUrl.href;
+
 function showSearchQuotaMessage() {
   const link = document.createElement("a");
-  const apiUrl = new URL("/api/", location.origin);
-  apiUrl.searchParams.set("return", location.href);
-  link.href = apiUrl.href;
+  link.href = personalApiUrl.href;
   link.target = "_blank";
   link.rel = "noopener noreferrer";
   link.textContent = t("yourApi");
